@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Heart, ShoppingCart, Star, Trash2, Package } from 'lucide-react';
 import { cartApi, productApi, reviewApi, wishlistApi } from '../api/services';
 import { extractErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { addGuestItem } from '../utils/guestCart';
+import { toggleGuestWishlistItem } from '../utils/guestWishlist';
 
 export default function ProductDetailPage() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const { user, isAuthenticated, isAdmin, wishlistIds, refreshCounts } = useAuth();
   const toast = useToast();
 
@@ -69,7 +69,10 @@ export default function ProductDetailPage() {
 
   const handleToggleWishlist = async () => {
     if (!isAuthenticated) {
-      navigate('/login');
+      if (!product) return;
+      const { added } = toggleGuestWishlistItem(product);
+      await refreshCounts();
+      toast[added ? 'success' : 'info'](added ? 'Added to wishlist' : 'Removed from wishlist');
       return;
     }
     const numId = Number(id);

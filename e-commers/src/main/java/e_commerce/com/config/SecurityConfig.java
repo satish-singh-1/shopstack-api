@@ -112,7 +112,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/products/**",
                                 "/api/categories/**",
-                                "/api/reviews/product/**"
+                                "/api/reviews/product/**",
+                                "/api/coupons/validate"
                         ).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/products/search").permitAll()
 

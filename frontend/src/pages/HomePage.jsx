@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Search, SlidersHorizontal, Sparkles, Tag, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cartApi, categoryApi, productApi, wishlistApi } from '../api/services';
 import { extractErrorMessage } from '../api/client';
@@ -7,11 +6,11 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import ProductCard from '../components/ProductCard';
 import { addGuestItem } from '../utils/guestCart';
+import { toggleGuestWishlistItem } from '../utils/guestWishlist';
 
 export default function HomePage() {
   const { isAuthenticated, wishlistIds, refreshCounts } = useAuth();
   const toast = useToast();
-  const navigate = useNavigate();
 
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
@@ -119,8 +118,11 @@ export default function HomePage() {
 
   const handleToggleWishlist = async (productId) => {
     if (!isAuthenticated) {
-      toast.info('Please sign in to save items');
-      navigate('/login');
+      const target = products.find((p) => p.id === productId);
+      if (!target) return;
+      const { added } = toggleGuestWishlistItem(target);
+      await refreshCounts();
+      toast[added ? 'success' : 'info'](added ? 'Saved to wishlist' : 'Removed from wishlist');
       return;
     }
     try {

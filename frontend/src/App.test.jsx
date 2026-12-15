@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import CartPage from './pages/CartPage';
 import NotFoundPage from './pages/NotFoundPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import { ToastProvider } from './context/ToastContext';
@@ -12,12 +13,26 @@ import {
   clearGuestCart,
   updateGuestItemQty,
 } from './utils/guestCart';
+import {
+  clearGuestWishlist,
+  getGuestWishlistIds,
+  toggleGuestWishlistItem,
+} from './utils/guestWishlist';
+
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', async () => {
+  const actual = await vi.importActual('react-router-dom');
+  return { ...actual, useNavigate: () => mockNavigate };
+});
 
 const authState = {
+  user: null,
   login: vi.fn(),
   isAuthenticated: false,
   isAdmin: false,
   loading: false,
+  refreshCounts: vi.fn(),
+  reloadProfile: vi.fn(),
 };
 
 vi.mock('./context/AuthContext', () => ({
@@ -103,5 +118,34 @@ describe('Frontend smoke tests', () => {
     expect(state.totalAmount).toBe(298.5);
     state = clearGuestCart();
     expect(buildGuestCartResponse().totalItems).toBe(0);
+  });
+
+  it('persists guest wishlist items without requiring login', () => {
+    clearGuestWishlist();
+    const res = toggleGuestWishlistItem({ id: 55, name: 'ANC Headphones', price: 149 });
+    expect(res.added).toBe(true);
+    expect(getGuestWishlistIds()).toEqual([55]);
+    clearGuestWishlist();
+  });
+
+  it('redirects guest to /login only when clicking Place Order on CartPage', () => {
+    clearGuestCart();
+    addGuestItem({ id: 101, name: 'Mechanical Keyboard', price: 99.5, stock: 5 }, 1);
+
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <CartPage />
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    const placeOrderBtn = screen.getByRole('button', { name: /place order/i });
+    fireEvent.click(placeOrderBtn);
+
+    expect(mockNavigate).toHaveBeenCalledWith('/login', {
+      state: { from: { pathname: '/cart' } },
+    });
+    clearGuestCart();
   });
 });

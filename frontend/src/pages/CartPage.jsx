@@ -131,10 +131,6 @@ export default function CartPage() {
 
   const handleApplyCoupon = async () => {
     if (!couponCode.trim()) return;
-    if (!isAuthenticated) {
-      toast.info('Sign in at checkout to validate promo codes');
-      return;
-    }
     try {
       const result = await couponApi.validate(couponCode.trim(), cart.totalAmount);
       setAppliedCoupon(result);
@@ -155,6 +151,10 @@ export default function CartPage() {
       sessionStorage.setItem('shopstack_post_login_redirect', '/cart');
       toast.info('Please sign in to place your order');
       navigate('/login', { state: { from: { pathname: '/cart' } } });
+      return;
+    }
+    if (!shippingAddress.trim()) {
+      toast.error('Please enter your shipping address');
       return;
     }
     setPlacing(true);
@@ -328,7 +328,7 @@ export default function CartPage() {
               </label>
               <textarea
                 rows={3}
-                required
+                required={isAuthenticated}
                 value={shippingAddress}
                 onChange={(e) => setShippingAddress(e.target.value)}
                 placeholder="House/Flat No, Street, City, Postal Code"

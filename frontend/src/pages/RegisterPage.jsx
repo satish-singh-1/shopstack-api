@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Lock, Mail, User, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -11,6 +11,7 @@ export default function RegisterPage() {
   const { register, login } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -42,7 +43,12 @@ export default function RegisterPage() {
       } else {
         toast.success('Account created! Please verify your email in Account Settings.');
       }
-      navigate('/profile');
+      const savedRedirect = sessionStorage.getItem('shopstack_post_login_redirect');
+      if (savedRedirect) {
+        sessionStorage.removeItem('shopstack_post_login_redirect');
+      }
+      const destination = location.state?.from?.pathname || savedRedirect || '/profile';
+      navigate(destination, { replace: true });
     } catch (err) {
       toast.error(extractErrorMessage(err));
     } finally {

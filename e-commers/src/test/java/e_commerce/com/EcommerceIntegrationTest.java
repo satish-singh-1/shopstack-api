@@ -307,5 +307,19 @@ class EcommerceIntegrationTest {
                         .content(String.format("{\"productId\":%d,\"rating\":5,\"comment\":\"Great mouse!\"}", productId)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.verifiedPurchase").value(true));
+
+        // 19. Public coupon validation works for guest cart preview without login, while checkout requires login
+        mockMvc.perform(get("/api/coupons/validate")
+                        .param("code", "SAVE10")
+                        .param("orderAmount", "100.00"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.discountAmount").value(10.0));
+
+        mockMvc.perform(post("/api/orders/create")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "shippingAddress": "42 Baker Street" }
+                                """))
+                .andExpect(status().isUnauthorized());
     }
 }

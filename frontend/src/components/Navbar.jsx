@@ -239,6 +239,13 @@ export default function Navbar() {
           ) : (
             <div className="flex items-center gap-2">
               <Link
+                to="/wishlist"
+                className="hidden sm:inline-flex rounded-xl p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                title="Wishlist"
+              >
+                <Heart className="h-5 w-5" />
+              </Link>
+              <Link
                 to="/cart"
                 className="relative rounded-xl p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
                 title="Shopping Cart"
@@ -302,13 +309,21 @@ export default function Navbar() {
               </button>
             </>
           ) : (
-            <div className="flex items-center gap-2 pt-2">
-              <Link to="/login" onClick={() => setMobileOpen(false)} className="btn-secondary flex-1 py-2 text-center text-sm">
-                Sign In
+            <div className="space-y-2">
+              <Link to="/wishlist" onClick={() => setMobileOpen(false)} className="block py-2 text-sm font-medium">
+                Wishlist
               </Link>
-              <Link to="/register" onClick={() => setMobileOpen(false)} className="btn-primary flex-1 py-2 text-center text-sm">
-                Create Account
+              <Link to="/cart" onClick={() => setMobileOpen(false)} className="block py-2 text-sm font-medium">
+                Cart {cartCount > 0 ? `(${cartCount})` : ''}
               </Link>
+              <div className="flex items-center gap-2 pt-2">
+                <Link to="/login" onClick={() => setMobileOpen(false)} className="btn-secondary flex-1 py-2 text-center text-sm">
+                  Sign In
+                </Link>
+                <Link to="/register" onClick={() => setMobileOpen(false)} className="btn-primary flex-1 py-2 text-center text-sm">
+                  Create Account
+                </Link>
+              </div>
             </div>
           )}
         </div>

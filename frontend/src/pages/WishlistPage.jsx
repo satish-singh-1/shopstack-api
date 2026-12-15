@@ -5,9 +5,11 @@ import { cartApi, wishlistApi } from '../api/services';
 import { extractErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { addGuestItem } from '../utils/guestCart';
+import { getGuestWishlist, removeGuestWishlistItem } from '../utils/guestWishlist';
 
 export default function WishlistPage() {
-  const { refreshCounts } = useAuth();
+  const { isAuthenticated, refreshCounts } = useAuth();
   const toast = useToast();
 
   const [items, setItems] = useState([]);
@@ -15,6 +17,11 @@ export default function WishlistPage() {
 
   const loadWishlist = useCallback(async () => {
     setLoading(true);
+    if (!isAuthenticated) {
+      setItems(getGuestWishlist());
+      setLoading(false);
+      return;
+    }
     try {
       const data = await wishlistApi.getAll();
       setItems(data || []);
@@ -23,16 +30,37 @@ export default function WishlistPage() {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [isAuthenticated, toast]);
 
   useEffect(() => {
     loadWishlist();
   }, [loadWishlist]);
 
-  const handleMoveToCart = async (productId) => {
+  const handleMoveToCart = async (item) => {
+    if (!isAuthenticated) {
+      try {
+        addGuestItem(
+          {
+            id: item.productId,
+            name: item.productName,
+            price: item.price,
+            imageUrl: item.imageUrl,
+            stock: item.stock,
+          },
+          1
+        );
+        const remaining = removeGuestWishlistItem(item.productId);
+        setItems(remaining);
+        await refreshCounts();
+        toast.success('Moved to cart');
+      } catch (err) {
+        toast.error(err.message || 'Could not move to cart');
+      }
+      return;
+    }
     try {
-      await cartApi.add({ productId, quantity: 1 });
-      await wishlistApi.remove(productId);
+      await cartApi.add({ productId: item.productId, quantity: 1 });
+      await wishlistApi.remove(item.productId);
       await Promise.all([loadWishlist(), refreshCounts()]);
       toast.success('Moved to cart');
     } catch (err) {
@@ -41,6 +69,13 @@ export default function WishlistPage() {
   };
 
   const handleRemove = async (productId) => {
+    if (!isAuthenticated) {
+      const remaining = removeGuestWishlistItem(productId);
+      setItems(remaining);
+      await refreshCounts();
+      toast.info('Removed from wishlist');
+      return;
+    }
     try {
       await wishlistApi.remove(productId);
       await Promise.all([loadWishlist(), refreshCounts()]);
@@ -100,7 +135,7 @@ export default function WishlistPage() {
                 </div>
                 <div className="flex gap-2">
                   <button
-                    onClick={() => handleMoveToCart(item.productId)}
+                    onClick={() => handleMoveToCart(item)}
                     className="btn-primary flex-1 py-2 px-3 text-xs"
                   >
                     <ShoppingCart className="h-3.5 w-3.5" />

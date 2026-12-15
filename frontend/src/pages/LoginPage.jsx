@@ -42,7 +42,9 @@ export default function LoginPage() {
         <div className="text-center space-y-1.5">
           <h1 className="text-2xl font-bold tracking-tight">Sign in to ShopStack</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Access your orders, saved items, and checkout
+            {redirectTo === '/cart'
+              ? 'Sign in or create an account to place your order'
+              : 'Access your orders, saved items, and checkout'}
           </p>
         </div>
 
@@ -118,7 +120,11 @@ export default function LoginPage() {
 
         <div className="border-t border-slate-100 dark:border-slate-800 pt-4 text-center text-sm text-slate-500">
           Don&apos;t have an account?{' '}
-          <Link to="/register" className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+          <Link
+            to="/register"
+            state={location.state}
+            className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+          >
             Create an account
           </Link>
         </div>

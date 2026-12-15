@@ -8,6 +8,11 @@ import {
 } from '../api/client';
 import { authApi, cartApi, notificationApi, userApi, wishlistApi } from '../api/services';
 import { buildGuestCartResponse, clearGuestCart, getGuestCart } from '../utils/guestCart';
+import {
+  clearGuestWishlist,
+  getGuestWishlist,
+  getGuestWishlistIds,
+} from '../utils/guestWishlist';
 
 const AuthContext = createContext(null);
 
@@ -30,7 +35,7 @@ export function AuthProvider({ children }) {
     if (!getStoredToken()) {
       setCartCount(buildGuestCartResponse().totalItems);
       setUnreadCount(0);
-      setWishlistIds([]);
+      setWishlistIds(getGuestWishlistIds());
       return;
     }
     try {
@@ -51,15 +56,23 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const syncGuestCartToServer = useCallback(async () => {
+  const syncGuestDataToServer = useCallback(async () => {
     const guestItems = getGuestCart();
-    if (!guestItems.length) return;
-    await Promise.allSettled(
-      guestItems.map((item) =>
-        cartApi.add({ productId: item.productId, quantity: item.quantity })
-      )
-    );
-    clearGuestCart();
+    if (guestItems.length) {
+      await Promise.allSettled(
+        guestItems.map((item) =>
+          cartApi.add({ productId: item.productId, quantity: item.quantity })
+        )
+      );
+      clearGuestCart();
+    }
+    const guestWish = getGuestWishlist();
+    if (guestWish.length) {
+      await Promise.allSettled(
+        guestWish.map((item) => wishlistApi.add(item.productId))
+      );
+      clearGuestWishlist();
+    }
   }, []);
 
   const loadSession = useCallback(
@@ -67,13 +80,14 @@ export function AuthProvider({ children }) {
       if (!getStoredToken()) {
         resetLocalAuth();
         setCartCount(buildGuestCartResponse().totalItems);
+        setWishlistIds(getGuestWishlistIds());
         setLoading(false);
         return null;
       }
       try {
         const profile = await userApi.getProfile();
         setUser(profile);
-        await syncGuestCartToServer();
+        await syncGuestDataToServer();
         await refreshCounts();
         return profile;
       } catch (err) {
@@ -86,7 +100,7 @@ export function AuthProvider({ children }) {
         setLoading(false);
       }
     },
-    [refreshCounts, resetLocalAuth, syncGuestCartToServer]
+    [refreshCounts, resetLocalAuth, syncGuestDataToServer]
   );
 
   useEffect(() => {
