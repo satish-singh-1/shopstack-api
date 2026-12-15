@@ -12,4 +12,6 @@ public class ProductSearchRequest {
     private BigDecimal minPrice;
     private BigDecimal maxPrice;
     private Boolean active;
+    private String sortBy;
+    private String sortDir;
 }

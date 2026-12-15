@@ -3,6 +3,7 @@ package e_commerce.com.review.service;
 import e_commerce.com.common.enums.Role;
 import e_commerce.com.common.exception.BadRequestException;
 import e_commerce.com.common.exception.ResourceNotFoundException;
+import e_commerce.com.order.repository.OrderRepository;
 import e_commerce.com.product.entity.Product;
 import e_commerce.com.product.repository.ProductRepository;
 import e_commerce.com.review.dto.ReviewRequest;
@@ -28,6 +29,7 @@ public class ReviewServiceImpl implements ReviewService {
     private final ReviewRepository reviewRepository;
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
+    private final OrderRepository orderRepository;
 
     @Override
     public ReviewResponse addReview(ReviewRequest request) {
@@ -129,6 +131,11 @@ public class ReviewServiceImpl implements ReviewService {
 
     private ReviewResponse mapToResponse(Review review) {
 
+        boolean verified = orderRepository.hasPurchasedProduct(
+                review.getUser().getId(),
+                review.getProduct().getId()
+        );
+
         return ReviewResponse.builder()
                 .id(review.getId())
                 .userId(review.getUser().getId())
@@ -137,6 +144,7 @@ public class ReviewServiceImpl implements ReviewService {
                 .productName(review.getProduct().getName())
                 .rating(review.getRating())
                 .comment(review.getComment())
+                .verifiedPurchase(verified)
                 .createdAt(review.getCreatedAt())
                 .build();
     }

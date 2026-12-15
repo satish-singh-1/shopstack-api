@@ -13,6 +13,7 @@ import e_commerce.com.review.repository.ReviewRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -113,8 +114,10 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional(readOnly = true)
     public List<ProductResponse> searchProducts(ProductSearchRequest searchRequest) {
+        Sort sort = buildSort(searchRequest.getSortBy(), searchRequest.getSortDir());
         List<Product> products = productRepository.findAll(
-                ProductSpecification.buildSpecification(searchRequest)
+                ProductSpecification.buildSpecification(searchRequest),
+                sort
         );
         Map<Long, RatingStats> statsMap = fetchRatingStats(products);
 
@@ -124,6 +127,14 @@ public class ProductServiceImpl implements ProductService {
                     return mapToResponse(product, stats.avg(), stats.count());
                 })
                 .toList();
+    }
+
+    private Sort buildSort(String sortBy, String sortDir) {
+        String field = (sortBy != null && List.of("id", "price", "name", "stock").contains(sortBy))
+                ? sortBy
+                : "id";
+        Sort.Direction dir = "desc".equalsIgnoreCase(sortDir) ? Sort.Direction.DESC : Sort.Direction.ASC;
+        return Sort.by(dir, field);
     }
 
     private Map<Long, RatingStats> fetchRatingStats(List<Product> products) {

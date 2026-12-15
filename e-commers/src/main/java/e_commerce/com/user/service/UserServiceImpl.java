@@ -62,6 +62,9 @@ public class UserServiceImpl implements UserService {
     public UserResponse updateProfile(UpdateProfileRequest request) {
         User user = getAuthenticatedUser();
         user.setName(request.getName().trim());
+        if (request.getDefaultAddress() != null) {
+            user.setDefaultAddress(request.getDefaultAddress().trim());
+        }
         return mapToResponse(userRepository.save(user));
     }
 
@@ -125,6 +128,7 @@ public class UserServiceImpl implements UserService {
                 .role(user.getRole().name())
                 .authProvider((user.getAuthProvider() != null ? user.getAuthProvider() : AuthProvider.LOCAL).name())
                 .avatarUrl(user.getAvatarUrl())
+                .defaultAddress(user.getDefaultAddress())
                 .emailVerified(Boolean.TRUE.equals(user.getEmailVerified()))
                 .active(!Boolean.FALSE.equals(user.getActive()))
                 .build();

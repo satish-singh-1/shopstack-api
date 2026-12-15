@@ -6,6 +6,7 @@ import { extractErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import ProductCard from '../components/ProductCard';
+import { addGuestItem } from '../utils/guestCart';
 
 export default function HomePage() {
   const { isAuthenticated, wishlistIds, refreshCounts } = useAuth();
@@ -42,6 +43,8 @@ export default function HomePage() {
             minPrice: minPrice !== '' ? Number(minPrice) : null,
             maxPrice: maxPrice !== '' ? Number(maxPrice) : null,
             active: true,
+            sortBy,
+            sortDir,
           });
           setProducts(list || []);
           setPageInfo({ page: 0, totalPages: 1, totalElements: (list || []).length });
@@ -91,8 +94,15 @@ export default function HomePage() {
 
   const handleAddToCart = async (productId) => {
     if (!isAuthenticated) {
-      toast.info('Please sign in to add items to your cart');
-      navigate('/login');
+      const target = products.find((p) => p.id === productId);
+      if (!target) return;
+      try {
+        addGuestItem(target, 1);
+        await refreshCounts();
+        toast.success('Added to cart');
+      } catch (err) {
+        toast.error(err.message || 'Could not add item');
+      }
       return;
     }
     setBusyId(productId);
@@ -237,25 +247,23 @@ export default function HomePage() {
           </div>
 
           {/* Sort */}
-          {!isFiltering && (
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-slate-500">Sort:</span>
-              <select
-                value={`${sortBy}:${sortDir}`}
-                onChange={(e) => {
-                  const [sb, sd] = e.target.value.split(':');
-                  setSortBy(sb);
-                  setSortDir(sd);
-                }}
-                className="input-field py-1.5 w-auto"
-              >
-                <option value="id:asc">Featured</option>
-                <option value="price:asc">Price: Low to High</option>
-                <option value="price:desc">Price: High to Low</option>
-                <option value="name:asc">Name: A to Z</option>
-              </select>
-            </div>
-          )}
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-slate-500">Sort:</span>
+            <select
+              value={`${sortBy}:${sortDir}`}
+              onChange={(e) => {
+                const [sb, sd] = e.target.value.split(':');
+                setSortBy(sb);
+                setSortDir(sd);
+              }}
+              className="input-field py-1.5 w-auto"
+            >
+              <option value="id:asc">Featured</option>
+              <option value="price:asc">Price: Low to High</option>
+              <option value="price:desc">Price: High to Low</option>
+              <option value="name:asc">Name: A to Z</option>
+            </select>
+          </div>
         </div>
       </section>
 

@@ -17,10 +17,12 @@ public class ProductSpecification {
             List<Predicate> predicates = new ArrayList<>();
 
             if (request.getName() != null && !request.getName().isBlank()) {
+                String pattern = "%" + request.getName().trim().toLowerCase() + "%";
                 predicates.add(
-                        criteriaBuilder.like(
-                                criteriaBuilder.lower(root.get("name")),
-                                "%" + request.getName().toLowerCase() + "%"
+                        criteriaBuilder.or(
+                                criteriaBuilder.like(criteriaBuilder.lower(root.get("name")), pattern),
+                                criteriaBuilder.like(criteriaBuilder.lower(root.get("description")), pattern),
+                                criteriaBuilder.like(criteriaBuilder.lower(root.get("category").get("name")), pattern)
                         )
                 );
             }

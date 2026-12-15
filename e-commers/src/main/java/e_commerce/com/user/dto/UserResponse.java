@@ -12,6 +12,7 @@ public class UserResponse {
     private String role;
     private String authProvider;
     private String avatarUrl;
+    private String defaultAddress;
     private Boolean emailVerified;
     private Boolean active;
 }

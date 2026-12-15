@@ -238,6 +238,18 @@ export default function Navbar() {
             </>
           ) : (
             <div className="flex items-center gap-2">
+              <Link
+                to="/cart"
+                className="relative rounded-xl p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                title="Shopping Cart"
+              >
+                <ShoppingBag className="h-5 w-5" />
+                {cartCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-indigo-600 px-1 text-[10px] font-bold text-white">
+                    {cartCount}
+                  </span>
+                )}
+              </Link>
               <Link to="/login" className="btn-secondary py-2 px-3.5">
                 Sign In
               </Link>

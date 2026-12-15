@@ -1,8 +1,9 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export default function GuestRoute({ children }) {
   const { isAuthenticated, isAdmin, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return (
@@ -13,7 +14,13 @@ export default function GuestRoute({ children }) {
   }
 
   if (isAuthenticated) {
-    return <Navigate to={isAdmin ? '/admin' : '/'} replace />;
+    const fromPath = location.state?.from?.pathname;
+    const savedRedirect = sessionStorage.getItem('shopstack_post_login_redirect');
+    if (savedRedirect) {
+      sessionStorage.removeItem('shopstack_post_login_redirect');
+    }
+    const destination = fromPath || savedRedirect || (isAdmin ? '/admin' : '/');
+    return <Navigate to={destination} replace />;
   }
 
   return children;

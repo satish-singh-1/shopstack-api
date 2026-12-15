@@ -6,6 +6,12 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import NotFoundPage from './pages/NotFoundPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import { ToastProvider } from './context/ToastContext';
+import {
+  addGuestItem,
+  buildGuestCartResponse,
+  clearGuestCart,
+  updateGuestItemQty,
+} from './utils/guestCart';
 
 const authState = {
   login: vi.fn(),
@@ -87,5 +93,15 @@ describe('Frontend smoke tests', () => {
 
     expect(screen.getByText('404')).toBeInTheDocument();
     expect(screen.getByText('Page not found')).toBeInTheDocument();
+  });
+
+  it('persists guest cart items, updates quantities, and calculates totals', () => {
+    clearGuestCart();
+    addGuestItem({ id: 101, name: 'Mechanical Keyboard', price: 99.5, stock: 5 }, 2);
+    let state = updateGuestItemQty(101, 3);
+    expect(state.totalItems).toBe(3);
+    expect(state.totalAmount).toBe(298.5);
+    state = clearGuestCart();
+    expect(buildGuestCartResponse().totalItems).toBe(0);
   });
 });

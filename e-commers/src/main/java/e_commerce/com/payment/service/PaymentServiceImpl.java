@@ -2,6 +2,7 @@ package e_commerce.com.payment.service;
 
 import e_commerce.com.common.enums.NotificationType;
 import e_commerce.com.common.enums.OrderStatus;
+import e_commerce.com.common.enums.PaymentMethod;
 import e_commerce.com.common.enums.PaymentStatus;
 import e_commerce.com.common.enums.Role;
 import e_commerce.com.common.exception.BadRequestException;
@@ -56,27 +57,42 @@ public class PaymentServiceImpl implements PaymentService {
         });
 
         String txnId = (request.getTransactionId() != null && !request.getTransactionId().isBlank())
-                ? request.getTransactionId()
+                ? request.getTransactionId().trim()
                 : "TXN-" + UUID.randomUUID().toString().substring(0, 12).toUpperCase();
+
+        boolean isCod = request.getPaymentMethod() == PaymentMethod.COD;
+        PaymentStatus resolvedPaymentStatus = isCod ? PaymentStatus.PENDING : PaymentStatus.PAID;
 
         Payment payment = Payment.builder()
                 .order(order)
                 .amount(order.getTotalAmount())
                 .paymentMethod(request.getPaymentMethod())
-                .paymentStatus(PaymentStatus.PAID)
+                .paymentStatus(resolvedPaymentStatus)
                 .transactionId(txnId)
                 .build();
 
-        order.setPaymentStatus(PaymentStatus.PAID);
+        order.setPaymentStatus(resolvedPaymentStatus);
+        if (order.getOrderStatus() == OrderStatus.PENDING) {
+            order.setOrderStatus(OrderStatus.CONFIRMED);
+        }
         orderRepository.save(order);
 
         Payment savedPayment = paymentRepository.save(payment);
 
-        notificationService.sendNotification(
-                order.getUser(),
-                "Payment of " + order.getTotalAmount() + " received for order " + order.getOrderNumber(),
-                NotificationType.PAYMENT_SUCCESS
-        );
+        if (isCod) {
+            notificationService.sendNotification(
+                    order.getUser(),
+                    "Cash on Delivery confirmed for order " + order.getOrderNumber()
+                            + ". Please pay " + order.getTotalAmount() + " on delivery.",
+                    NotificationType.ORDER_CONFIRMED
+            );
+        } else {
+            notificationService.sendNotification(
+                    order.getUser(),
+                    "Payment of " + order.getTotalAmount() + " received for order " + order.getOrderNumber(),
+                    NotificationType.PAYMENT_SUCCESS
+            );
+        }
 
         return mapToResponse(savedPayment);
     }

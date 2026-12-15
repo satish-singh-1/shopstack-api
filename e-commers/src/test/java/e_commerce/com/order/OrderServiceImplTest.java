@@ -16,6 +16,7 @@ import e_commerce.com.order.entity.Order;
 import e_commerce.com.order.entity.OrderItem;
 import e_commerce.com.order.repository.OrderRepository;
 import e_commerce.com.order.service.OrderServiceImpl;
+import e_commerce.com.payment.repository.PaymentRepository;
 import e_commerce.com.product.entity.Product;
 import e_commerce.com.product.repository.ProductRepository;
 import e_commerce.com.user.entity.User;
@@ -51,6 +52,7 @@ class OrderServiceImplTest {
     @Mock private ProductRepository productRepository;
     @Mock private NotificationService notificationService;
     @Mock private CouponService couponService;
+    @Mock private PaymentRepository paymentRepository;
 
     @InjectMocks
     private OrderServiceImpl orderService;
@@ -235,5 +237,20 @@ class OrderServiceImplTest {
         assertThatThrownBy(() -> orderService.updateOrderStatus(5L, "UNKNOWN_STATUS"))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("Invalid order status");
+    }
+
+    @Test
+    @DisplayName("updateOrderStatus() - should reject backwards status transition")
+    void updateOrderStatus_BackwardsTransition_ThrowsBadRequest() {
+        Order order = Order.builder()
+                .id(5L)
+                .orderStatus(OrderStatus.SHIPPED)
+                .build();
+
+        given(orderRepository.findById(5L)).willReturn(Optional.of(order));
+
+        assertThatThrownBy(() -> orderService.updateOrderStatus(5L, "CONFIRMED"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Cannot move order backwards");
     }
 }

@@ -5,24 +5,57 @@ import { cartApi, couponApi, orderApi } from '../api/services';
 import { extractErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import {
+  buildGuestCartResponse,
+  clearGuestCart,
+  removeGuestItem,
+  updateGuestItemQty,
+} from '../utils/guestCart';
+
+const DRAFT_KEY = 'shopstack_checkout_draft';
 
 export default function CartPage() {
-  const { refreshCounts } = useAuth();
+  const { user, isAuthenticated, refreshCounts, reloadProfile } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
 
   const [cart, setCart] = useState({ items: [], totalAmount: 0, totalItems: 0 });
   const [loading, setLoading] = useState(true);
-  const [shippingAddress, setShippingAddress] = useState('');
-  const [couponCode, setCouponCode] = useState('');
+  const [shippingAddress, setShippingAddress] = useState(() => {
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || '{}');
+      return draft.shippingAddress || '';
+    } catch {
+      return '';
+    }
+  });
+  const [couponCode, setCouponCode] = useState(() => {
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || '{}');
+      return draft.couponCode || '';
+    } catch {
+      return '';
+    }
+  });
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [placing, setPlacing] = useState(false);
   const [checkoutKey] = useState(() =>
     typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `idem-${Date.now()}`
   );
 
+  useEffect(() => {
+    if (!shippingAddress && user?.defaultAddress) {
+      setShippingAddress(user.defaultAddress);
+    }
+  }, [user, shippingAddress]);
+
   const loadCart = useCallback(async () => {
     setLoading(true);
+    if (!isAuthenticated) {
+      setCart(buildGuestCartResponse());
+      setLoading(false);
+      return;
+    }
     try {
       const data = await cartApi.get();
       setCart(data);
@@ -35,13 +68,19 @@ export default function CartPage() {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [isAuthenticated, toast]);
 
   useEffect(() => {
     loadCart();
   }, [loadCart]);
 
   const handleQtyChange = async (productId, newQty) => {
+    if (!isAuthenticated) {
+      setCart(updateGuestItemQty(productId, newQty));
+      setAppliedCoupon(null);
+      await refreshCounts();
+      return;
+    }
     try {
       const updated = await cartApi.updateQuantity(productId, newQty);
       setCart(updated);
@@ -53,6 +92,13 @@ export default function CartPage() {
   };
 
   const handleRemove = async (productId) => {
+    if (!isAuthenticated) {
+      setCart(removeGuestItem(productId));
+      setAppliedCoupon(null);
+      await refreshCounts();
+      toast.info('Item removed');
+      return;
+    }
     try {
       await cartApi.removeItem(productId);
       setAppliedCoupon(null);
@@ -65,6 +111,13 @@ export default function CartPage() {
   };
 
   const handleClear = async () => {
+    if (!isAuthenticated) {
+      setCart(clearGuestCart());
+      setAppliedCoupon(null);
+      await refreshCounts();
+      toast.info('Cart cleared');
+      return;
+    }
     try {
       await cartApi.clear();
       setAppliedCoupon(null);
@@ -78,6 +131,10 @@ export default function CartPage() {
 
   const handleApplyCoupon = async () => {
     if (!couponCode.trim()) return;
+    if (!isAuthenticated) {
+      toast.info('Sign in at checkout to validate promo codes');
+      return;
+    }
     try {
       const result = await couponApi.validate(couponCode.trim(), cart.totalAmount);
       setAppliedCoupon(result);
@@ -90,6 +147,16 @@ export default function CartPage() {
 
   const handleCheckout = async (e) => {
     e.preventDefault();
+    if (!isAuthenticated) {
+      sessionStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({ shippingAddress, couponCode: couponCode.trim() })
+      );
+      sessionStorage.setItem('shopstack_post_login_redirect', '/cart');
+      toast.info('Please sign in to place your order');
+      navigate('/login', { state: { from: { pathname: '/cart' } } });
+      return;
+    }
     setPlacing(true);
     try {
       const order = await orderApi.create(
@@ -99,9 +166,10 @@ export default function CartPage() {
         },
         checkoutKey
       );
-      await refreshCounts();
+      sessionStorage.removeItem(DRAFT_KEY);
+      await Promise.all([refreshCounts(), reloadProfile()]);
       toast.success(`Order ${order.orderNumber} placed!`);
-      navigate('/orders');
+      navigate(`/orders?pay=${order.id}`);
     } catch (err) {
       toast.error(extractErrorMessage(err));
     } finally {

@@ -96,8 +96,35 @@ class PaymentServiceImplTest {
         assertThat(response.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
         assertThat(response.getTransactionId()).startsWith("TXN-");
         assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+        assertThat(order.getOrderStatus()).isEqualTo(OrderStatus.CONFIRMED);
         then(notificationService).should().sendNotification(
                 eq(owner), anyString(), eq(NotificationType.PAYMENT_SUCCESS)
+        );
+    }
+
+    @Test
+    @DisplayName("processPayment() - COD should confirm order while keeping payment pending until delivery")
+    void processPayment_CodOrder_ConfirmsOrderAndKeepsPending() {
+        PaymentRequest request = new PaymentRequest();
+        request.setOrderId(10L);
+        request.setPaymentMethod(PaymentMethod.COD);
+
+        given(userRepository.findByEmail("john@example.com")).willReturn(Optional.of(owner));
+        given(orderRepository.findById(10L)).willReturn(Optional.of(order));
+        given(paymentRepository.findByOrder(order)).willReturn(Optional.empty());
+        given(paymentRepository.save(any(Payment.class))).willAnswer(inv -> {
+            Payment p = inv.getArgument(0);
+            p.setId(2L);
+            return p;
+        });
+
+        PaymentResponse response = paymentService.processPayment(request);
+
+        assertThat(response.getPaymentStatus()).isEqualTo(PaymentStatus.PENDING);
+        assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.PENDING);
+        assertThat(order.getOrderStatus()).isEqualTo(OrderStatus.CONFIRMED);
+        then(notificationService).should().sendNotification(
+                eq(owner), anyString(), eq(NotificationType.ORDER_CONFIRMED)
         );
     }
 

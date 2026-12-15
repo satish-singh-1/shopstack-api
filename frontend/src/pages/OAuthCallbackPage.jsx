@@ -33,7 +33,12 @@ export default function OAuthCallbackPage() {
     loginWithOAuthCode(code)
       .then((data) => {
         toast.success('Signed in successfully!');
-        navigate(data.role === 'ROLE_ADMIN' ? '/admin' : '/', { replace: true });
+        const savedRedirect = sessionStorage.getItem('shopstack_post_login_redirect');
+        if (savedRedirect) {
+          sessionStorage.removeItem('shopstack_post_login_redirect');
+        }
+        const dest = savedRedirect || (data.role === 'ROLE_ADMIN' ? '/admin' : '/');
+        navigate(dest, { replace: true });
       })
       .catch((err) => {
         setError(extractErrorMessage(err));

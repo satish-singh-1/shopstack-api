@@ -5,6 +5,7 @@ import { cartApi, productApi, reviewApi, wishlistApi } from '../api/services';
 import { extractErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { addGuestItem } from '../utils/guestCart';
 
 export default function ProductDetailPage() {
   const { id } = useParams();
@@ -45,8 +46,13 @@ export default function ProductDetailPage() {
 
   const handleAddToCart = async () => {
     if (!isAuthenticated) {
-      toast.info('Sign in to add items to your cart');
-      navigate('/login');
+      try {
+        addGuestItem(product, qty);
+        await refreshCounts();
+        toast.success('Added to cart');
+      } catch (err) {
+        toast.error(err.message || 'Could not add item');
+      }
       return;
     }
     setAdding(true);
@@ -246,6 +252,11 @@ export default function ProductDetailPage() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-sm">{r.userName}</span>
+                      {r.verifiedPurchase && (
+                        <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                          Verified Purchase
+                        </span>
+                      )}
                       <div className="flex text-amber-500">
                         {[...Array(r.rating)].map((_, i) => (
                           <Star key={i} className="h-3.5 w-3.5 fill-current" />

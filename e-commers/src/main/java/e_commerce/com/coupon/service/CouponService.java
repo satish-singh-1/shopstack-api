@@ -18,4 +18,6 @@ public interface CouponService {
     CouponValidationResponse validateCoupon(String code, BigDecimal orderAmount);
 
     BigDecimal applyCoupon(String code, BigDecimal orderAmount);
+
+    default void releaseCoupon(String code) {}
 }

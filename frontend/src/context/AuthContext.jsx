@@ -7,6 +7,7 @@ import {
   TOKEN_KEY,
 } from '../api/client';
 import { authApi, cartApi, notificationApi, userApi, wishlistApi } from '../api/services';
+import { buildGuestCartResponse, clearGuestCart, getGuestCart } from '../utils/guestCart';
 
 const AuthContext = createContext(null);
 
@@ -27,7 +28,7 @@ export function AuthProvider({ children }) {
 
   const refreshCounts = useCallback(async () => {
     if (!getStoredToken()) {
-      setCartCount(0);
+      setCartCount(buildGuestCartResponse().totalItems);
       setUnreadCount(0);
       setWishlistIds([]);
       return;
@@ -50,16 +51,29 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const syncGuestCartToServer = useCallback(async () => {
+    const guestItems = getGuestCart();
+    if (!guestItems.length) return;
+    await Promise.allSettled(
+      guestItems.map((item) =>
+        cartApi.add({ productId: item.productId, quantity: item.quantity })
+      )
+    );
+    clearGuestCart();
+  }, []);
+
   const loadSession = useCallback(
     async ({ throwOnError = false } = {}) => {
       if (!getStoredToken()) {
         resetLocalAuth();
+        setCartCount(buildGuestCartResponse().totalItems);
         setLoading(false);
         return null;
       }
       try {
         const profile = await userApi.getProfile();
         setUser(profile);
+        await syncGuestCartToServer();
         await refreshCounts();
         return profile;
       } catch (err) {
@@ -72,7 +86,7 @@ export function AuthProvider({ children }) {
         setLoading(false);
       }
     },
-    [refreshCounts, resetLocalAuth]
+    [refreshCounts, resetLocalAuth, syncGuestCartToServer]
   );
 
   useEffect(() => {

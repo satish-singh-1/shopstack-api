@@ -96,6 +96,20 @@ public class CouponServiceImpl implements CouponService {
         return discount;
     }
 
+    @Override
+    public void releaseCoupon(String code) {
+        if (code == null || code.isBlank()) {
+            return;
+        }
+        couponRepository.findByCodeIgnoreCase(code.trim().toUpperCase())
+                .ifPresent(coupon -> {
+                    if (coupon.getUsedCount() > 0) {
+                        coupon.setUsedCount(coupon.getUsedCount() - 1);
+                        couponRepository.save(coupon);
+                    }
+                });
+    }
+
     private Coupon getValidCoupon(String code, BigDecimal orderAmount) {
         String normalizedCode = code.trim().toUpperCase();
         Coupon coupon = couponRepository.findByCodeIgnoreCase(normalizedCode)

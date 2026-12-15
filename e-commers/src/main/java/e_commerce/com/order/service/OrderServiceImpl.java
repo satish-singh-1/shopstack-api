@@ -17,6 +17,7 @@ import e_commerce.com.order.dto.OrderResponse;
 import e_commerce.com.order.entity.Order;
 import e_commerce.com.order.entity.OrderItem;
 import e_commerce.com.order.repository.OrderRepository;
+import e_commerce.com.payment.repository.PaymentRepository;
 import e_commerce.com.product.entity.Product;
 import e_commerce.com.product.repository.ProductRepository;
 import e_commerce.com.user.entity.User;
@@ -45,6 +46,7 @@ public class OrderServiceImpl implements OrderService {
     private final ProductRepository productRepository;
     private final NotificationService notificationService;
     private final CouponService couponService;
+    private final PaymentRepository paymentRepository;
 
     @Override
     public OrderResponse createOrder(OrderRequest request, String idempotencyKey) {
@@ -129,6 +131,11 @@ public class OrderServiceImpl implements OrderService {
 
         Order savedOrder = orderRepository.save(order);
 
+        if (request.getShippingAddress() != null && !request.getShippingAddress().isBlank()) {
+            user.setDefaultAddress(request.getShippingAddress().trim());
+            userRepository.save(user);
+        }
+
         cart.getItems().clear();
         cartRepository.save(cart);
 
@@ -187,15 +194,36 @@ public class OrderServiceImpl implements OrderService {
             throw new BadRequestException("Invalid order status: " + status);
         }
 
-        if (order.getOrderStatus() == OrderStatus.DELIVERED
-                || order.getOrderStatus() == OrderStatus.CANCELLED) {
+        OrderStatus currentStatus = order.getOrderStatus();
+        if (currentStatus == OrderStatus.DELIVERED
+                || currentStatus == OrderStatus.CANCELLED) {
             throw new BadRequestException(
-                    "Cannot change status of an order that is already " + order.getOrderStatus()
+                    "Cannot change status of an order that is already " + currentStatus
             );
         }
 
+        if (newStatus == currentStatus) {
+            return mapToResponse(order);
+        }
+
         if (newStatus == OrderStatus.CANCELLED) {
+            if (currentStatus == OrderStatus.SHIPPED) {
+                throw new BadRequestException("Cannot cancel an order that has already shipped");
+            }
             restoreStockAndRefund(order);
+        } else {
+            if (newStatus.ordinal() < currentStatus.ordinal()) {
+                throw new BadRequestException(
+                        "Cannot move order backwards from " + currentStatus + " to " + newStatus
+                );
+            }
+            if (newStatus == OrderStatus.DELIVERED && order.getPaymentStatus() == PaymentStatus.PENDING) {
+                order.setPaymentStatus(PaymentStatus.PAID);
+                paymentRepository.findByOrder(order).ifPresent(payment -> {
+                    payment.setPaymentStatus(PaymentStatus.PAID);
+                    paymentRepository.save(payment);
+                });
+            }
         }
 
         order.setOrderStatus(newStatus);
@@ -247,8 +275,13 @@ public class OrderServiceImpl implements OrderService {
             product.setStock(product.getStock() + item.getQuantity());
             productRepository.save(product);
         }
+        couponService.releaseCoupon(order.getCouponCode());
         if (order.getPaymentStatus() == PaymentStatus.PAID) {
             order.setPaymentStatus(PaymentStatus.REFUNDED);
+            paymentRepository.findByOrder(order).ifPresent(payment -> {
+                payment.setPaymentStatus(PaymentStatus.REFUNDED);
+                paymentRepository.save(payment);
+            });
         }
     }
 

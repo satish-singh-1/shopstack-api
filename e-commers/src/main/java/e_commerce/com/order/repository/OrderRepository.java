@@ -30,4 +30,12 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     @Query("SELECT COALESCE(SUM(o.totalAmount), 0) FROM Order o WHERE o.paymentStatus = :status")
     BigDecimal sumTotalAmountByPaymentStatus(@Param("status") PaymentStatus status);
+
+    @Query("""
+            SELECT COUNT(o) > 0 FROM Order o JOIN o.orderItems oi
+            WHERE o.user.id = :userId
+              AND oi.product.id = :productId
+              AND o.orderStatus <> e_commerce.com.common.enums.OrderStatus.CANCELLED
+            """)
+    boolean hasPurchasedProduct(@Param("userId") Long userId, @Param("productId") Long productId);
 }

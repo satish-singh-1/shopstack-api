@@ -273,5 +273,39 @@ class EcommerceIntegrationTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.google").isBoolean())
                 .andExpect(jsonPath("$.data.github").isBoolean());
+
+        // 17. Search matches description & supports sorting
+        mockMvc.perform(post("/api/products/search")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "ergonomic",
+                                  "active": true,
+                                  "sortBy": "price",
+                                  "sortDir": "asc"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1));
+
+        // 18. Verified purchase review is flagged verifiedPurchase = true
+        mockMvc.perform(post("/api/reviews")
+                        .header("Authorization", "Bearer " + freshUserToken) // note: customer was suspended in step 15
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format("{\"productId\":%d,\"rating\":5,\"comment\":\"Great mouse!\"}", productId)))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(patch("/api/users/" + customer.getId() + "/status")
+                        .param("active", "true")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+
+        String reactivatedToken = loginAndGetToken("customer@shop.com", "Password123");
+        mockMvc.perform(post("/api/reviews")
+                        .header("Authorization", "Bearer " + reactivatedToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format("{\"productId\":%d,\"rating\":5,\"comment\":\"Great mouse!\"}", productId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.verifiedPurchase").value(true));
     }
 }

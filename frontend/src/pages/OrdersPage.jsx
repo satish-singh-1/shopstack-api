@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { CreditCard, Package, Receipt, XCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { orderApi, paymentApi } from '../api/services';
 import { extractErrorMessage } from '../api/client';
@@ -15,6 +16,7 @@ const STATUS_BADGE = {
 };
 
 export default function OrdersPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const { refreshCounts } = useAuth();
   const toast = useToast();
 
@@ -54,6 +56,18 @@ export default function OrdersPage() {
     loadOrders(0);
   }, [loadOrders]);
 
+  useEffect(() => {
+    const payOrderId = Number(searchParams.get('pay'));
+    if (!payOrderId || orders.length === 0) return;
+    const match = orders.find(
+      (o) => o.id === payOrderId && o.orderStatus === 'PENDING' && o.paymentStatus === 'PENDING'
+    );
+    if (match) {
+      setPayOrder(match);
+      setSearchParams({}, { replace: true });
+    }
+  }, [orders, searchParams, setSearchParams]);
+
   const handlePaySubmit = async (e) => {
     e.preventDefault();
     setPaying(true);
@@ -63,7 +77,11 @@ export default function OrdersPage() {
         paymentMethod,
         transactionId: transactionId.trim() || null,
       });
-      toast.success(`Payment successful (${res.transactionId})`);
+      toast.success(
+        paymentMethod === 'COD'
+          ? `COD confirmed (${res.transactionId})`
+          : `Payment successful (${res.transactionId})`
+      );
       setPayOrder(null);
       setTransactionId('');
       await Promise.all([loadOrders(pageInfo.page), refreshCounts()]);
@@ -113,7 +131,7 @@ export default function OrdersPage() {
         <div className="space-y-4">
           {orders.map((order) => {
             const canPay =
-              order.paymentStatus === 'PENDING' && order.orderStatus !== 'CANCELLED';
+              order.paymentStatus === 'PENDING' && order.orderStatus === 'PENDING';
             const canCancel =
               order.orderStatus === 'PENDING' || order.orderStatus === 'CONFIRMED';
 
@@ -178,7 +196,8 @@ export default function OrdersPage() {
                         Pay Now
                       </button>
                     )}
-                    {order.paymentStatus === 'PAID' && (
+                    {(order.paymentStatus === 'PAID' ||
+                      (order.orderStatus !== 'PENDING' && order.orderStatus !== 'CANCELLED')) && (
                       <button
                         onClick={() => handleViewReceipt(order.id)}
                         className="btn-secondary py-2 px-3.5 text-xs"
