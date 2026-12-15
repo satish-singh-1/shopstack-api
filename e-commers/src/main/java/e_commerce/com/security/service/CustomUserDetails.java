@@ -23,7 +23,7 @@ public class CustomUserDetails implements UserDetails {
     public CustomUserDetails(User user) {
         this.userId = user.getId();
         this.username = user.getEmail();
-        this.password = user.getPassword();
+        this.password = user.getPassword() != null ? user.getPassword() : "";
         this.tokenVersion = user.safeTokenVersion();
         this.enabled = !Boolean.FALSE.equals(user.getActive());
         this.accountNonLocked = !user.isAccountLocked();

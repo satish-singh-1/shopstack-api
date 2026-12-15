@@ -4,6 +4,7 @@ import e_commerce.com.auth.dto.*;
 import e_commerce.com.auth.service.AuthService;
 import e_commerce.com.common.response.ApiResponse;
 import e_commerce.com.common.util.ClientRequestUtils;
+import e_commerce.com.security.oauth2.OAuth2ClientConfig;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ import java.util.List;
 public class AuthController {
 
     private final AuthService authService;
+    private final OAuth2ClientConfig oAuth2ClientConfig;
 
     @Value("${app.security.trust-forward-headers:false}")
     private boolean trustForwardHeaders;
@@ -152,6 +154,36 @@ public class AuthController {
         authService.changePassword(request);
         return ResponseEntity.ok(
                 new ApiResponse<>(true, "Password updated successfully", null)
+        );
+    }
+
+    /** Public — report which OAuth2 social login providers are configured */
+    @GetMapping("/oauth2/providers")
+    public ResponseEntity<ApiResponse<OAuth2ProvidersResponse>> getOAuthProviders() {
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        true,
+                        "OAuth2 provider availability fetched",
+                        new OAuth2ProvidersResponse(
+                                oAuth2ClientConfig.isGoogleEnabled(),
+                                oAuth2ClientConfig.isGithubEnabled()
+                        )
+                )
+        );
+    }
+
+    /** Public — exchange single-use OAuth2 callback code for JWT + refresh token */
+    @PostMapping("/oauth2/exchange")
+    public ResponseEntity<LoginResponse> exchangeOAuthCode(
+            @Valid @RequestBody OAuth2ExchangeRequest request,
+            HttpServletRequest httpRequest
+    ) {
+        return ResponseEntity.ok(
+                authService.exchangeOAuthCode(
+                        request,
+                        ClientRequestUtils.extractUserAgent(httpRequest),
+                        ClientRequestUtils.extractClientIp(httpRequest, trustForwardHeaders)
+                )
         );
     }
 }

@@ -18,6 +18,13 @@ vi.mock('./context/AuthContext', () => ({
   useAuth: () => authState,
 }));
 
+vi.mock('./api/services', () => ({
+  authApi: {
+    getOAuthProviders: vi.fn(() => Promise.resolve({ google: true, github: true })),
+    exchangeOAuthCode: vi.fn(),
+  },
+}));
+
 describe('Frontend smoke tests', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -38,6 +45,8 @@ describe('Frontend smoke tests', () => {
     expect(screen.getByText('Sign in to ShopStack')).toBeInTheDocument();
     expect(screen.getByText('Forgot password?')).toBeInTheDocument();
     expect(screen.getByText('Create an account')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /google/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /github/i })).toBeInTheDocument();
   });
 
   it('renders ForgotPasswordPage step 1', () => {

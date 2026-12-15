@@ -266,5 +266,12 @@ class EcommerceIntegrationTest {
         mockMvc.perform(get("/api/users/profile")
                         .header("Authorization", "Bearer " + freshUserToken))
                 .andExpect(status().isUnauthorized());
+
+        // 16. Public OAuth2 providers discovery endpoint returns status cleanly
+        mockMvc.perform(get("/api/auth/oauth2/providers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.google").isBoolean())
+                .andExpect(jsonPath("$.data.github").isBoolean());
     }
 }

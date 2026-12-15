@@ -20,6 +20,7 @@ const PUBLIC_AUTH_PATHS = [
   '/api/auth/logout',
   '/api/auth/forgot-password',
   '/api/auth/reset-password',
+  '/api/auth/oauth2/',
 ];
 
 const isPublicAuthRequest = (url = '') =>

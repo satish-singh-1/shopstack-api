@@ -37,4 +37,6 @@ public interface AuthService {
     void resetPassword(ResetPasswordRequest request);
 
     void changePassword(ChangePasswordRequest request);
+
+    LoginResponse exchangeOAuthCode(OAuth2ExchangeRequest request, String deviceInfo, String ipAddress);
 }

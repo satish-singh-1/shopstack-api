@@ -12,6 +12,8 @@ export const authApi = {
   forgotPassword: (email) => apiClient.post('/api/auth/forgot-password', { email }).then((r) => r.data.data),
   resetPassword: (payload) => apiClient.post('/api/auth/reset-password', payload).then((r) => r.data),
   changePassword: (payload) => apiClient.post('/api/auth/change-password', payload).then((r) => r.data),
+  getOAuthProviders: () => apiClient.get('/api/auth/oauth2/providers').then((r) => r.data.data),
+  exchangeOAuthCode: (code) => apiClient.post('/api/auth/oauth2/exchange', { code }).then((r) => r.data),
 };
 
 export const userApi = {

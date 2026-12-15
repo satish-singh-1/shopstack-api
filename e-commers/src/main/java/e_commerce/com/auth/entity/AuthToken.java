@@ -17,7 +17,8 @@ public class AuthToken {
 
     public enum TokenType {
         EMAIL_VERIFY,
-        PASSWORD_RESET
+        PASSWORD_RESET,
+        OAUTH_EXCHANGE
     }
 
     @Id

@@ -13,5 +13,10 @@ public interface AuthTokenRepository extends JpaRepository<AuthToken, Long> {
             AuthToken.TokenType tokenType
     );
 
+    Optional<AuthToken> findByTokenCodeAndTokenTypeAndUsedFalse(
+            String tokenCode,
+            AuthToken.TokenType tokenType
+    );
+
     void deleteByUserAndTokenType(User user, AuthToken.TokenType tokenType);
 }

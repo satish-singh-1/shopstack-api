@@ -32,7 +32,8 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             "/api/auth/forgot-password",
             "/api/auth/reset-password",
             "/api/auth/verify-email",
-            "/api/auth/resend-verification"
+            "/api/auth/resend-verification",
+            "/api/auth/oauth2/exchange"
     );
 
     private final ObjectMapper objectMapper;

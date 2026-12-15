@@ -3,26 +3,20 @@ package e_commerce.com.auth.service;
 import e_commerce.com.auth.entity.RefreshToken;
 import e_commerce.com.auth.repository.RefreshTokenRepository;
 import e_commerce.com.common.exception.UnauthorizedException;
+import e_commerce.com.common.util.TokenCryptoUtils;
 import e_commerce.com.user.entity.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class RefreshTokenService {
 
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private final RefreshTokenRepository refreshTokenRepository;
 
     @Value("${jwt.refresh-expiration:604800000}")
@@ -35,10 +29,10 @@ public class RefreshTokenService {
 
     @Transactional
     public RefreshToken createRefreshToken(User user, String deviceInfo, String ipAddress) {
-        String rawToken = generateOpaqueToken();
+        String rawToken = TokenCryptoUtils.generateOpaqueToken(32);
         RefreshToken refreshToken = RefreshToken.builder()
                 .user(user)
-                .token(sha256Hex(rawToken))
+                .token(TokenCryptoUtils.sha256Hex(rawToken))
                 .rawToken(rawToken)
                 .expiryDate(Instant.now().plusMillis(refreshTokenExpiration))
                 .deviceInfo(summarizeDevice(deviceInfo))
@@ -63,7 +57,7 @@ public class RefreshTokenService {
         if (rawToken == null || rawToken.isBlank()) {
             throw new UnauthorizedException("Invalid refresh token");
         }
-        String hashed = sha256Hex(rawToken.trim());
+        String hashed = TokenCryptoUtils.sha256Hex(rawToken.trim());
         RefreshToken refreshToken = refreshTokenRepository.findByToken(hashed)
                 .orElseGet(() -> refreshTokenRepository.findByToken(rawToken.trim())
                         .orElseThrow(() -> new UnauthorizedException("Invalid or revoked refresh token")));
@@ -99,21 +93,6 @@ public class RefreshTokenService {
     @Transactional
     public void deleteByUser(User user) {
         refreshTokenRepository.deleteByUser(user);
-    }
-
-    private String generateOpaqueToken() {
-        byte[] bytes = new byte[32];
-        SECURE_RANDOM.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
-    private String sha256Hex(String value) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 algorithm unavailable", ex);
-        }
     }
 
     private String summarizeDevice(String userAgent) {

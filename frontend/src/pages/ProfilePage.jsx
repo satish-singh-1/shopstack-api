@@ -196,11 +196,19 @@ export default function ProfilePage() {
       <div className="card p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400">
-              <UserIcon className="h-7 w-7" />
-            </div>
+            {user?.avatarUrl ? (
+              <img
+                src={user.avatarUrl}
+                alt={user.name}
+                className="h-14 w-14 rounded-2xl object-cover ring-2 ring-indigo-500/20"
+              />
+            ) : (
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400">
+                <UserIcon className="h-7 w-7" />
+              </div>
+            )}
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl font-bold">{user?.name}</h1>
                 {user?.emailVerified ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
@@ -211,6 +219,11 @@ export default function ProfilePage() {
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
                     <ShieldAlert className="h-3.5 w-3.5" />
                     Unverified
+                  </span>
+                )}
+                {user?.authProvider && user.authProvider !== 'LOCAL' && (
+                  <span className="rounded-full bg-indigo-50 dark:bg-indigo-950 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                    {user.authProvider} Sign-In
                   </span>
                 )}
               </div>

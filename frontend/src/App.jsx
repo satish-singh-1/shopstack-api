@@ -10,6 +10,7 @@ import ProductDetailPage from './pages/ProductDetailPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import OAuthCallbackPage from './pages/OAuthCallbackPage';
 import CartPage from './pages/CartPage';
 import OrdersPage from './pages/OrdersPage';
 import WishlistPage from './pages/WishlistPage';
@@ -52,6 +53,14 @@ export default function App() {
                     element={
                       <GuestRoute>
                         <ForgotPasswordPage />
+                      </GuestRoute>
+                    }
+                  />
+                  <Route
+                    path="/oauth2/callback"
+                    element={
+                      <GuestRoute>
+                        <OAuthCallbackPage />
                       </GuestRoute>
                     }
                   />

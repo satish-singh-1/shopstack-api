@@ -1,6 +1,7 @@
 package e_commerce.com.user.service;
 
 import e_commerce.com.auth.service.RefreshTokenService;
+import e_commerce.com.common.enums.AuthProvider;
 import e_commerce.com.common.enums.Role;
 import e_commerce.com.common.exception.BadRequestException;
 import e_commerce.com.common.exception.ResourceNotFoundException;
@@ -40,6 +41,7 @@ public class UserServiceImpl implements UserService {
                 .email(normalizedEmail)
                 .password(encodedPassword)
                 .role(Role.ROLE_USER)
+                .authProvider(AuthProvider.LOCAL)
                 .emailVerified(false)
                 .failedLoginAttempts(0)
                 .tokenVersion(0)
@@ -121,6 +123,8 @@ public class UserServiceImpl implements UserService {
                 .name(user.getName())
                 .email(user.getEmail())
                 .role(user.getRole().name())
+                .authProvider((user.getAuthProvider() != null ? user.getAuthProvider() : AuthProvider.LOCAL).name())
+                .avatarUrl(user.getAvatarUrl())
                 .emailVerified(Boolean.TRUE.equals(user.getEmailVerified()))
                 .active(!Boolean.FALSE.equals(user.getActive()))
                 .build();

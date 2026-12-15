@@ -4,11 +4,13 @@ import e_commerce.com.auth.dto.*;
 import e_commerce.com.auth.entity.AuthToken;
 import e_commerce.com.auth.entity.RefreshToken;
 import e_commerce.com.auth.repository.AuthTokenRepository;
+import e_commerce.com.common.enums.AuthProvider;
 import e_commerce.com.common.enums.Role;
 import e_commerce.com.common.exception.BadRequestException;
 import e_commerce.com.common.exception.ResourceNotFoundException;
 import e_commerce.com.common.exception.UnauthorizedException;
 import e_commerce.com.common.util.SecurityUtils;
+import e_commerce.com.common.util.TokenCryptoUtils;
 import e_commerce.com.security.jwt.JwtService;
 import e_commerce.com.user.entity.User;
 import e_commerce.com.user.repository.UserRepository;
@@ -68,6 +70,14 @@ public class AuthServiceImpl implements AuthService {
             );
         }
 
+        if (user.getPassword() == null || user.getPassword().isBlank()) {
+            String providerName = user.getAuthProvider() != null ? user.getAuthProvider().name() : "social";
+            throw new UnauthorizedException(
+                    "This account uses " + providerName + " sign-in. Please continue with " + providerName
+                            + " or reset your password to set a local password."
+            );
+        }
+
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             int attempts = (user.getFailedLoginAttempts() == null ? 0 : user.getFailedLoginAttempts()) + 1;
             user.setFailedLoginAttempts(attempts);
@@ -113,6 +123,7 @@ public class AuthServiceImpl implements AuthService {
                 .email(normalizedEmail)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .role(Role.ROLE_USER)
+                .authProvider(AuthProvider.LOCAL)
                 .emailVerified(false)
                 .failedLoginAttempts(0)
                 .tokenVersion(0)
@@ -274,6 +285,12 @@ public class AuthServiceImpl implements AuthService {
     public void changePassword(ChangePasswordRequest request) {
         User user = getCurrentUser();
 
+        if (user.getPassword() == null || user.getPassword().isBlank()) {
+            throw new BadRequestException(
+                    "Social login accounts do not have a current password. Use Forgot Password to set a local password."
+            );
+        }
+
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
             throw new BadRequestException("Current password is incorrect");
         }
@@ -288,6 +305,38 @@ public class AuthServiceImpl implements AuthService {
 
         // Revoke active refresh tokens and prior JWTs so stolen sessions cannot continue
         refreshTokenService.deleteByUser(user);
+    }
+
+    @Override
+    public LoginResponse exchangeOAuthCode(OAuth2ExchangeRequest request, String deviceInfo, String ipAddress) {
+        String hashedCode = TokenCryptoUtils.sha256Hex(request.getCode().trim());
+        AuthToken token = authTokenRepository
+                .findByTokenCodeAndTokenTypeAndUsedFalse(hashedCode, AuthToken.TokenType.OAUTH_EXCHANGE)
+                .orElseThrow(() -> new UnauthorizedException("Invalid or expired social login code"));
+
+        token.setUsed(true);
+        authTokenRepository.save(token);
+
+        if (token.isExpired()) {
+            throw new UnauthorizedException("Social login session expired. Please sign in again.");
+        }
+
+        User user = token.getUser();
+        if (Boolean.FALSE.equals(user.getActive()) || user.isAccountLocked()) {
+            throw new UnauthorizedException("Your account is locked or suspended.");
+        }
+
+        String accessToken = jwtService.generateToken(user);
+        RefreshToken refreshToken = refreshTokenService.createRefreshToken(user, deviceInfo, ipAddress);
+
+        return LoginResponse.builder()
+                .token(accessToken)
+                .tokenType("Bearer")
+                .expiresIn(jwtExpiration)
+                .role(user.getRole().name())
+                .refreshToken(refreshToken.getClientToken())
+                .emailVerified(Boolean.TRUE.equals(user.getEmailVerified()))
+                .build();
     }
 
     private String issueOtp(User user, AuthToken.TokenType type, Duration ttl) {

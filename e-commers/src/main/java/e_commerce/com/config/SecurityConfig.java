@@ -3,6 +3,10 @@ package e_commerce.com.config;
 import e_commerce.com.security.jwt.JwtAccessDeniedHandler;
 import e_commerce.com.security.jwt.JwtAuthenticationEntryPoint;
 import e_commerce.com.security.jwt.JwtFilter;
+import e_commerce.com.security.oauth2.CustomOAuth2UserService;
+import e_commerce.com.security.oauth2.HttpCookieOAuth2AuthorizationRequestRepository;
+import e_commerce.com.security.oauth2.OAuth2AuthenticationFailureHandler;
+import e_commerce.com.security.oauth2.OAuth2AuthenticationSuccessHandler;
 import e_commerce.com.security.ratelimit.AuthRateLimitFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,6 +38,10 @@ public class SecurityConfig {
     private final AuthRateLimitFilter authRateLimitFilter;
     private final JwtAuthenticationEntryPoint authenticationEntryPoint;
     private final JwtAccessDeniedHandler accessDeniedHandler;
+    private final CustomOAuth2UserService customOAuth2UserService;
+    private final OAuth2AuthenticationSuccessHandler oAuth2AuthenticationSuccessHandler;
+    private final OAuth2AuthenticationFailureHandler oAuth2AuthenticationFailureHandler;
+    private final HttpCookieOAuth2AuthorizationRequestRepository cookieAuthorizationRequestRepository;
 
     @Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:3000,http://localhost:8080,http://localhost}")
     private String allowedOrigins;
@@ -92,6 +100,9 @@ public class SecurityConfig {
                                 "/api/auth/logout",
                                 "/api/auth/forgot-password",
                                 "/api/auth/reset-password",
+                                "/api/auth/oauth2/**",
+                                "/oauth2/**",
+                                "/login/oauth2/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/api-docs/**",
@@ -109,6 +120,15 @@ public class SecurityConfig {
                         .anyRequest()
                         .authenticated()
 
+                ).oauth2Login(oauth2 -> oauth2
+                        .authorizationEndpoint(authz -> authz
+                                .authorizationRequestRepository(cookieAuthorizationRequestRepository)
+                        )
+                        .userInfoEndpoint(userInfo -> userInfo
+                                .userService(customOAuth2UserService)
+                        )
+                        .successHandler(oAuth2AuthenticationSuccessHandler)
+                        .failureHandler(oAuth2AuthenticationFailureHandler)
                 ).exceptionHandling(exception -> exception
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler)

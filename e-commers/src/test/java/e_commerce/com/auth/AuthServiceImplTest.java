@@ -337,4 +337,33 @@ class AuthServiceImplTest {
             SecurityContextHolder.clearContext();
         }
     }
+
+    @Test
+    @DisplayName("exchangeOAuthCode() - should return JWT + refresh token for valid one-time code")
+    void exchangeOAuthCode_ValidCode_ReturnsLoginResponse() {
+        String rawCode = "sample-oauth-code";
+        String hashed = e_commerce.com.common.util.TokenCryptoUtils.sha256Hex(rawCode);
+        AuthToken exchangeToken = AuthToken.builder()
+                .user(mockUser)
+                .tokenCode(hashed)
+                .tokenType(AuthToken.TokenType.OAUTH_EXCHANGE)
+                .expiresAt(java.time.LocalDateTime.now().plusMinutes(2))
+                .used(false)
+                .build();
+
+        OAuth2ExchangeRequest req = new OAuth2ExchangeRequest();
+        req.setCode(rawCode);
+
+        given(authTokenRepository.findByTokenCodeAndTokenTypeAndUsedFalse(
+                hashed, AuthToken.TokenType.OAUTH_EXCHANGE
+        )).willReturn(Optional.of(exchangeToken));
+        given(jwtService.generateToken(mockUser)).willReturn("oauth-jwt-token");
+        given(refreshTokenService.createRefreshToken(mockUser, "Web Browser", "127.0.0.1"))
+                .willReturn(mockRefreshToken);
+
+        LoginResponse response = authService.exchangeOAuthCode(req, "Web Browser", "127.0.0.1");
+
+        assertThat(response.getToken()).isEqualTo("oauth-jwt-token");
+        assertThat(exchangeToken.getUsed()).isTrue();
+    }
 }

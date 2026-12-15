@@ -110,6 +110,16 @@ export function AuthProvider({ children }) {
     return { ...data, role: profile?.role || data.role };
   };
 
+  const loginWithOAuthCode = async (code) => {
+    const data = await authApi.exchangeOAuthCode(code);
+    saveAuthTokens({
+      token: data.token,
+      refreshToken: data.refreshToken,
+    });
+    const profile = await loadSession({ throwOnError: true });
+    return { ...data, role: profile?.role || data.role };
+  };
+
   const register = async (payload) => {
     return authApi.register(payload);
   };
@@ -147,6 +157,7 @@ export function AuthProvider({ children }) {
         unreadCount,
         wishlistIds,
         login,
+        loginWithOAuthCode,
         register,
         logout,
         logoutAll,

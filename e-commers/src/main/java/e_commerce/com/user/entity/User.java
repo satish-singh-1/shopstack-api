@@ -1,6 +1,7 @@
 package e_commerce.com.user.entity;
 
 import e_commerce.com.common.BaseEntity;
+import e_commerce.com.common.enums.AuthProvider;
 import e_commerce.com.common.enums.Role;
 import jakarta.persistence.*;
 import lombok.*;
@@ -28,12 +29,23 @@ public class User extends BaseEntity {
     @Column(nullable = false, unique = true)
     private String email;
 
-    @Column(nullable = false)
+    @Column(nullable = true)
     private String password;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;
+
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(name = "auth_provider", nullable = false, length = 30)
+    private AuthProvider authProvider = AuthProvider.LOCAL;
+
+    @Column(name = "provider_id")
+    private String providerId;
+
+    @Column(name = "avatar_url", length = 500)
+    private String avatarUrl;
 
     @Builder.Default
     @Column(name = "email_verified", nullable = false)

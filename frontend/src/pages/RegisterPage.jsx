@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { extractErrorMessage } from '../api/client';
 import PasswordStrength, { evaluatePassword } from '../components/PasswordStrength';
+import SocialAuthButtons from '../components/SocialAuthButtons';
 
 export default function RegisterPage() {
   const { register, login } = useAuth();
@@ -151,6 +152,8 @@ export default function RegisterPage() {
             {submitting ? 'Creating account...' : 'Create Account'}
           </button>
         </form>
+
+        <SocialAuthButtons />
 
         <div className="border-t border-slate-100 dark:border-slate-800 pt-4 text-center text-sm text-slate-500">
           Already have an account?{' '}

@@ -4,6 +4,7 @@ import { Eye, EyeOff, Lock, LogIn, Mail, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { extractErrorMessage } from '../api/client';
+import SocialAuthButtons from '../components/SocialAuthButtons';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -112,6 +113,8 @@ export default function LoginPage() {
             {submitting ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
+
+        <SocialAuthButtons />
 
         <div className="border-t border-slate-100 dark:border-slate-800 pt-4 text-center text-sm text-slate-500">
           Don&apos;t have an account?{' '}
