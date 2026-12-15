@@ -8,7 +8,7 @@ on:
 
 jobs:
   build-and-test:
-    name: Build & Test (Java 21)
+    name: Backend Build & Test (Java 21)
     runs-on: ubuntu-latest
 
     defaults:
@@ -40,3 +40,29 @@ jobs:
           name: surefire-reports
           path: e-commers/target/surefire-reports/
           if-no-files-found: ignore
+
+  frontend-build:
+    name: Frontend Lint & Build (React + Vite)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Lint frontend
+        run: npm run lint
+
+      - name: Build frontend bundle
+        run: npm run build

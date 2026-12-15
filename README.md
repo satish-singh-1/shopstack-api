@@ -3,9 +3,9 @@
 [![Java CI with Maven](https://github.com/satish-singh-1/shopstack-api/actions/workflows/ci.yml/badge.svg)](https://github.com/satish-singh-1/shopstack-api/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Backend REST API for an e-commerce platform built with **Java 21** and **Spring Boot 3.5.16**.
+Full-stack e-commerce platform with a **Java 21 / Spring Boot 3.5.16** REST API (`e-commers/`) and a **React + Vite + Tailwind CSS** storefront & admin frontend (`frontend/`).
 
-It handles JWT authentication with refresh token rotation, role-based access (`ROLE_USER` / `ROLE_ADMIN`), product catalog search, shopping cart and stock tracking, discount coupons, order placement/cancellation, payment recording, reviews, wishlists, in-app notifications, and an admin summary endpoint.
+It handles JWT authentication with refresh token rotation, role-based access (`ROLE_USER` / `ROLE_ADMIN`), product catalog search, shopping cart and stock tracking, discount coupons, order placement/cancellation, payment recording, reviews, wishlists, in-app notifications, and an admin dashboard.
 
 More detailed schema notes and module flows are in [`e-commers/implementation.md`](e-commers/implementation.md).
 
@@ -13,7 +13,8 @@ More detailed schema notes and module flows are in [`e-commers/implementation.md
 
 ## Stack
 
-- **Java 21**, **Spring Boot 3.5.16** (Web, Security, Data JPA, Validation, Actuator)
+- **Frontend**: React 18, Vite, Tailwind CSS (dark/light theme), React Router, Axios (auto refresh-token interceptor), Lucide Icons
+- **Backend**: Java 21, Spring Boot 3.5.16 (Web, Security, Data JPA, Validation, Actuator)
 - **JWT**: `jjwt 0.12.7` + database-backed refresh tokens
 - **Database**: MySQL 8.x (runtime), H2 in-memory (tests)
 - **Docs & Mapping**: Springdoc OpenAPI / Swagger UI `2.8.9`, ModelMapper `3.2.4`, Lombok
@@ -25,7 +26,16 @@ More detailed schema notes and module flows are in [`e-commers/implementation.md
 
 ```text
 shopstack-api/
-└── e-commers/
+├── frontend/                   # React + Vite + Tailwind CSS storefront & admin UI
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   ├── package.json
+│   └── src/
+│       ├── api/                # Axios client (refresh rotation) & service wrappers
+│       ├── components/         # Navbar, ProductCard, ProtectedRoute
+│       ├── context/            # AuthContext, ThemeContext, ToastContext
+│       └── pages/              # Storefront, ProductDetail, Cart, Orders, Wishlist, Profile, Admin
+└── e-commers/                  # Spring Boot REST API
     ├── pom.xml
     ├── Dockerfile
     ├── docker-compose.yml
@@ -84,8 +94,9 @@ JWT_EXPIRATION=86400000
 
 `dev` profile is active by default (`show-sql=true`, `ddl-auto=update`). For production, run with `--spring.profiles.active=prod` (`show-sql=false`, `ddl-auto=validate`).
 
-### 2. Start the App
+### 2. Start Backend & Frontend
 
+**Backend (Spring Boot API):**
 ```bash
 # Linux / macOS
 ./mvnw spring-boot:run
@@ -94,11 +105,24 @@ JWT_EXPIRATION=86400000
 .\mvnw.cmd spring-boot:run
 ```
 
-Or run both MySQL and the API with Docker Compose:
+**Frontend (React + Vite):**
+```bash
+cd ../frontend
+npm install
+npm run dev
+```
+
+Or run the entire stack (MySQL + Spring Boot API + React Nginx Frontend) with Docker Compose:
 
 ```bash
+cd e-commers
 docker compose up --build
 ```
+
+- **Frontend UI:** `http://localhost:5173`
+- **Demo Customer:** `user@shopstack.com` / `User@123`
+- **Demo Admin:** `admin@shopstack.com` / `Admin@123`
+- **Promo Codes:** `WELCOME10` (10% off $50+), `FLAT20` ($20 off $100+)
 
 ### 3. Endpoints & Docs
 
