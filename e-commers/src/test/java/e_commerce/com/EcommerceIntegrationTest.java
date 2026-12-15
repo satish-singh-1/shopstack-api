@@ -46,20 +46,38 @@ class EcommerceIntegrationTest {
 
         adminToken = loginAndGetToken("admin@shop.com", "admin123");
 
-        // Register regular user via public endpoint
-        mockMvc.perform(post("/api/auth/register")
+        // Register regular user via public endpoint (strong password required)
+        MvcResult regRes = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "name": "Customer One",
                                   "email": "customer@shop.com",
-                                  "password": "password123"
+                                  "password": "Password123"
                                 }
                                 """))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.success").value(true));
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.emailVerified").value(false))
+                .andReturn();
 
-        userToken = loginAndGetToken("customer@shop.com", "password123");
+        String verifyOtp = objectMapper.readTree(regRes.getResponse().getContentAsString())
+                .path("data").path("devVerificationOtp").asText();
+
+        userToken = loginAndGetToken("customer@shop.com", "Password123");
+
+        // Verify email with OTP
+        mockMvc.perform(post("/api/auth/verify-email")
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format("{\"otp\":\"%s\"}", verifyOtp)))
+                .andExpect(status().isOk());
+
+        // Check active sessions endpoint requires auth and lists current session
+        mockMvc.perform(get("/api/auth/sessions")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1));
     }
 
     private String loginAndGetToken(String email, String password) throws Exception {

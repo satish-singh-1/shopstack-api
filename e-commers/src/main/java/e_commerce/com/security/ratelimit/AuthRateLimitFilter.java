@@ -39,7 +39,10 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             return true;
         }
         String uri = request.getRequestURI();
-        return !("/api/auth/login".equals(uri) || "/api/auth/register".equals(uri));
+        return !("/api/auth/login".equals(uri)
+                || "/api/auth/register".equals(uri)
+                || "/api/auth/forgot-password".equals(uri)
+                || "/api/auth/reset-password".equals(uri));
     }
 
     @Override

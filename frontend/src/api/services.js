@@ -4,10 +4,19 @@ export const authApi = {
   login: (payload) => apiClient.post('/api/auth/login', payload).then((r) => r.data),
   register: (payload) => apiClient.post('/api/auth/register', payload).then((r) => r.data.data),
   logout: (refreshToken) => apiClient.post('/api/auth/logout', { refreshToken }).then((r) => r.data),
+  logoutAll: () => apiClient.post('/api/auth/logout-all').then((r) => r.data),
+  getSessions: () => apiClient.get('/api/auth/sessions').then((r) => r.data.data),
+  revokeSession: (id) => apiClient.delete(`/api/auth/sessions/${id}`).then((r) => r.data),
+  verifyEmail: (otp) => apiClient.post('/api/auth/verify-email', { otp }).then((r) => r.data),
+  resendVerification: () => apiClient.post('/api/auth/resend-verification').then((r) => r.data.data),
+  forgotPassword: (email) => apiClient.post('/api/auth/forgot-password', { email }).then((r) => r.data.data),
+  resetPassword: (payload) => apiClient.post('/api/auth/reset-password', payload).then((r) => r.data),
+  changePassword: (payload) => apiClient.post('/api/auth/change-password', payload).then((r) => r.data),
 };
 
 export const userApi = {
   getProfile: () => apiClient.get('/api/users/profile').then((r) => r.data.data),
+  updateProfile: (payload) => apiClient.put('/api/users/profile', payload).then((r) => r.data.data),
   getAll: () => apiClient.get('/api/users').then((r) => r.data.data),
 };
 

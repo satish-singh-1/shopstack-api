@@ -1,6 +1,7 @@
 package e_commerce.com.user.controller;
 
 import e_commerce.com.common.response.ApiResponse;
+import e_commerce.com.user.dto.UpdateProfileRequest;
 import e_commerce.com.user.dto.UserRequest;
 import e_commerce.com.user.dto.UserResponse;
 import e_commerce.com.user.service.UserService;
@@ -45,6 +46,20 @@ public class UserController {
                         true,
                         "Profile fetched successfully",
                         userService.getCurrentUserProfile()
+                )
+        );
+    }
+
+    /** Update currently authenticated user's profile */
+    @PutMapping("/profile")
+    public ResponseEntity<ApiResponse<UserResponse>> updateProfile(
+            @Valid @RequestBody UpdateProfileRequest request
+    ) {
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        true,
+                        "Profile updated successfully",
+                        userService.updateProfile(request)
                 )
         );
     }

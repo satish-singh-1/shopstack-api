@@ -131,6 +131,7 @@ export function AuthProvider({ children }) {
         register,
         logout,
         refreshCounts,
+        reloadProfile: loadSession,
       }}
     >
       {children}

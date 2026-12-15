@@ -1,12 +1,9 @@
 package e_commerce.com.auth;
 
-import e_commerce.com.auth.dto.LoginRequest;
-import e_commerce.com.auth.dto.LoginResponse;
-import e_commerce.com.auth.dto.RefreshTokenRequest;
-import e_commerce.com.auth.dto.RefreshTokenResponse;
-import e_commerce.com.auth.dto.RegisterRequest;
-import e_commerce.com.auth.dto.RegisterResponse;
+import e_commerce.com.auth.dto.*;
+import e_commerce.com.auth.entity.AuthToken;
 import e_commerce.com.auth.entity.RefreshToken;
+import e_commerce.com.auth.repository.AuthTokenRepository;
 import e_commerce.com.auth.service.AuthServiceImpl;
 import e_commerce.com.auth.service.RefreshTokenService;
 import e_commerce.com.common.enums.Role;
@@ -39,6 +36,7 @@ class AuthServiceImplTest {
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private JwtService jwtService;
     @Mock private RefreshTokenService refreshTokenService;
+    @Mock private AuthTokenRepository authTokenRepository;
 
     @InjectMocks
     private AuthServiceImpl authService;
@@ -77,7 +75,7 @@ class AuthServiceImplTest {
         given(userRepository.findByEmail("john@example.com")).willReturn(Optional.of(mockUser));
         given(passwordEncoder.matches("password123", mockUser.getPassword())).willReturn(true);
         given(jwtService.generateToken(mockUser)).willReturn("mock-jwt-token");
-        given(refreshTokenService.createRefreshToken(mockUser)).willReturn(mockRefreshToken);
+        given(refreshTokenService.createRefreshToken(mockUser, "Web Browser", "127.0.0.1")).willReturn(mockRefreshToken);
 
         // When
         LoginResponse response = authService.login(request);
@@ -188,7 +186,8 @@ class AuthServiceImplTest {
         given(refreshTokenService.validateRefreshToken("mock-refresh-token-uuid"))
                 .willReturn(mockRefreshToken);
         given(jwtService.generateToken(mockUser)).willReturn("new-access-jwt");
-        given(refreshTokenService.createRefreshToken(mockUser)).willReturn(rotated);
+        given(refreshTokenService.rotateRefreshToken(mockRefreshToken, "Web Browser", "127.0.0.1"))
+                .willReturn(rotated);
 
         RefreshTokenResponse response = authService.refreshToken(request);
 
@@ -208,6 +207,61 @@ class AuthServiceImplTest {
 
         authService.logout(request);
 
+        then(refreshTokenService).should().deleteToken(mockRefreshToken);
+    }
+
+    @Test
+    @DisplayName("login() - should lock account after 5 consecutive failed attempts")
+    void login_FiveFailures_LocksAccount() {
+        mockUser.setFailedLoginAttempts(4);
+        LoginRequest request = new LoginRequest();
+        request.setEmail("john@example.com");
+        request.setPassword("wrong");
+
+        given(userRepository.findByEmail("john@example.com")).willReturn(Optional.of(mockUser));
+        given(passwordEncoder.matches("wrong", mockUser.getPassword())).willReturn(false);
+
+        assertThatThrownBy(() -> authService.login(request))
+                .isInstanceOf(UnauthorizedException.class);
+
+        assertThat(mockUser.getFailedLoginAttempts()).isEqualTo(5);
+        assertThat(mockUser.getLockedUntil()).isNotNull();
+        assertThat(mockUser.isAccountLocked()).isTrue();
+    }
+
+    @Test
+    @DisplayName("forgotPassword() + resetPassword() - should update password and clear active sessions")
+    void forgotAndResetPassword_ValidOtp_UpdatesPasswordAndRevokesSessions() {
+        ForgotPasswordRequest forgotReq = new ForgotPasswordRequest();
+        forgotReq.setEmail("john@example.com");
+
+        given(userRepository.findByEmail("john@example.com")).willReturn(Optional.of(mockUser));
+        given(passwordEncoder.encode(anyString())).willReturn("encoded-otp-or-pwd");
+
+        OtpDispatchResponse dispatch = authService.forgotPassword(forgotReq);
+        assertThat(dispatch.getMessage()).contains("password reset code");
+
+        AuthToken savedToken = AuthToken.builder()
+                .user(mockUser)
+                .tokenCode("encoded-otp")
+                .tokenType(AuthToken.TokenType.PASSWORD_RESET)
+                .expiresAt(java.time.LocalDateTime.now().plusMinutes(10))
+                .used(false)
+                .build();
+
+        ResetPasswordRequest resetReq = new ResetPasswordRequest();
+        resetReq.setEmail("john@example.com");
+        resetReq.setOtp("123456");
+        resetReq.setNewPassword("NewStrong1");
+
+        given(authTokenRepository.findTopByUserAndTokenTypeAndUsedFalseOrderByCreatedAtDesc(
+                mockUser, AuthToken.TokenType.PASSWORD_RESET
+        )).willReturn(Optional.of(savedToken));
+        given(passwordEncoder.matches("123456", "encoded-otp")).willReturn(true);
+
+        authService.resetPassword(resetReq);
+
+        assertThat(savedToken.getUsed()).isTrue();
         then(refreshTokenService).should().deleteByUser(mockUser);
     }
 }

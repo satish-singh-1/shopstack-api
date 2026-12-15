@@ -7,8 +7,7 @@ import lombok.*;
 import java.time.Instant;
 
 /**
- * Stores refresh tokens in the database for secure token rotation.
- * A refresh token is a long-lived, opaque token used to obtain new JWT access tokens.
+ * Stores per-device refresh tokens in the database for secure token rotation and session management.
  */
 @Entity
 @Table(name = "refresh_tokens")
@@ -23,18 +22,31 @@ public class RefreshToken {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** The random token string stored in DB and sent to client */
     @Column(nullable = false, unique = true)
     private String token;
 
-    /** The user this refresh token belongs to */
-    @OneToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", referencedColumnName = "id", nullable = false)
     private User user;
 
-    /** When this token expires (7 days by default) */
     @Column(nullable = false)
     private Instant expiryDate;
+
+    @Column(name = "device_info")
+    private String deviceInfo;
+
+    @Column(name = "ip_address", length = 100)
+    private String ipAddress;
+
+    @Column(name = "created_at")
+    private Instant createdAt;
+
+    @PrePersist
+    protected void onCreate() {
+        if (createdAt == null) {
+            createdAt = Instant.now();
+        }
+    }
 
     public boolean isExpired() {
         return Instant.now().isAfter(this.expiryDate);

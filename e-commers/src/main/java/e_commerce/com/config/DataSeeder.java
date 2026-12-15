@@ -75,6 +75,8 @@ public class DataSeeder implements CommandLineRunner {
                         .email(email)
                         .password(passwordEncoder.encode(rawPassword))
                         .role(role)
+                        .emailVerified(true)
+                        .failedLoginAttempts(0)
                         .build())
         );
     }

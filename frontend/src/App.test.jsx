@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import NotFoundPage from './pages/NotFoundPage';
 import { ToastProvider } from './context/ToastContext';
 
@@ -18,7 +19,7 @@ describe('Frontend smoke tests', () => {
     vi.clearAllMocks();
   });
 
-  it('renders LoginPage with quick demo buttons', () => {
+  it('renders LoginPage with email, password, and forgot password link', () => {
     render(
       <MemoryRouter>
         <ToastProvider>
@@ -27,9 +28,22 @@ describe('Frontend smoke tests', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText('Welcome back')).toBeInTheDocument();
-    expect(screen.getByText('Customer Demo')).toBeInTheDocument();
-    expect(screen.getByText('Admin Demo')).toBeInTheDocument();
+    expect(screen.getByText('Sign in to ShopStack')).toBeInTheDocument();
+    expect(screen.getByText('Forgot password?')).toBeInTheDocument();
+    expect(screen.getByText('Create an account')).toBeInTheDocument();
+  });
+
+  it('renders ForgotPasswordPage step 1', () => {
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <ForgotPasswordPage />
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Reset your password')).toBeInTheDocument();
+    expect(screen.getByText('Send Reset Code')).toBeInTheDocument();
   });
 
   it('renders NotFoundPage for unknown routes', () => {
