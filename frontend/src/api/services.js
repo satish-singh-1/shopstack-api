@@ -45,7 +45,12 @@ export const couponApi = {
 };
 
 export const orderApi = {
-  create: (payload) => apiClient.post('/api/orders/create', payload).then((r) => r.data.data),
+  create: (payload, idempotencyKey) =>
+    apiClient
+      .post('/api/orders/create', payload, {
+        headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+      })
+      .then((r) => r.data.data),
   getById: (id) => apiClient.get(`/api/orders/${id}`).then((r) => r.data.data),
   getMy: (params = {}) => apiClient.get('/api/orders/my', { params }).then((r) => r.data.data),
   cancel: (id) => apiClient.put(`/api/orders/${id}/cancel`).then((r) => r.data.data),

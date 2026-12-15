@@ -17,6 +17,9 @@ export default function CartPage() {
   const [couponCode, setCouponCode] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [placing, setPlacing] = useState(false);
+  const [checkoutKey] = useState(() =>
+    typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `idem-${Date.now()}`
+  );
 
   const loadCart = useCallback(async () => {
     setLoading(true);
@@ -89,10 +92,13 @@ export default function CartPage() {
     e.preventDefault();
     setPlacing(true);
     try {
-      const order = await orderApi.create({
-        shippingAddress,
-        couponCode: appliedCoupon ? appliedCoupon.code : couponCode.trim() || null,
-      });
+      const order = await orderApi.create(
+        {
+          shippingAddress,
+          couponCode: appliedCoupon ? appliedCoupon.code : couponCode.trim() || null,
+        },
+        checkoutKey
+      );
       await refreshCounts();
       toast.success(`Order ${order.orderNumber} placed!`);
       navigate('/orders');
