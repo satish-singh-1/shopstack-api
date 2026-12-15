@@ -263,7 +263,7 @@ export default function Navbar() {
           <Link to="/" onClick={() => setMobileOpen(false)} className="block py-2 text-sm font-medium">
             Storefront
           </Link>
-          {isAuthenticated && (
+          {isAuthenticated ? (
             <>
               <Link to="/orders" onClick={() => setMobileOpen(false)} className="flex items-center gap-2 py-2 text-sm font-medium">
                 <Package className="h-4 w-4" /> My Orders
@@ -289,6 +289,15 @@ export default function Navbar() {
                 Sign Out
               </button>
             </>
+          ) : (
+            <div className="flex items-center gap-2 pt-2">
+              <Link to="/login" onClick={() => setMobileOpen(false)} className="btn-secondary flex-1 py-2 text-center text-sm">
+                Sign In
+              </Link>
+              <Link to="/register" onClick={() => setMobileOpen(false)} className="btn-primary flex-1 py-2 text-center text-sm">
+                Create Account
+              </Link>
+            </div>
           )}
         </div>
       )}

@@ -5,6 +5,8 @@ import {
   User as UserIcon,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  EyeOff,
   ShieldCheck,
   ShieldAlert,
   KeyRound,
@@ -16,9 +18,10 @@ import { authApi, notificationApi, userApi } from '../api/services';
 import { extractErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import PasswordStrength, { evaluatePassword } from '../components/PasswordStrength';
 
 export default function ProfilePage() {
-  const { user, refreshCounts, reloadProfile, logout } = useAuth();
+  const { user, refreshCounts, reloadProfile, logout, logoutAll } = useAuth();
   const toast = useToast();
 
   // Profile & verification
@@ -34,6 +37,7 @@ export default function ProfilePage() {
     newPassword: '',
     confirmPassword: '',
   });
+  const [showPwd, setShowPwd] = useState(false);
   const [changingPwd, setChangingPwd] = useState(false);
 
   // Active sessions
@@ -125,6 +129,10 @@ export default function ProfilePage() {
 
   const handleChangePassword = async (e) => {
     e.preventDefault();
+    if (!evaluatePassword(pwdForm.newPassword).isStrong) {
+      toast.error('Please satisfy all password strength requirements');
+      return;
+    }
     if (pwdForm.newPassword !== pwdForm.confirmPassword) {
       toast.error('New passwords do not match');
       return;
@@ -156,9 +164,8 @@ export default function ProfilePage() {
 
   const handleLogoutAll = async () => {
     try {
-      await authApi.logoutAll();
+      await logoutAll();
       toast.info('Signed out of all devices');
-      await logout();
     } catch (err) {
       toast.error(extractErrorMessage(err));
     }
@@ -268,29 +275,42 @@ export default function ProfilePage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Change Password */}
         <form onSubmit={handleChangePassword} className="card p-6 space-y-4">
-          <h2 className="text-base font-bold flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-indigo-600" />
-            Change Password
-          </h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold flex items-center gap-2">
+              <KeyRound className="h-4 w-4 text-indigo-600" />
+              Change Password
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowPwd((s) => !s)}
+              className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-indigo-600"
+            >
+              {showPwd ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              {showPwd ? 'Hide' : 'Show'}
+            </button>
+          </div>
           <input
-            type="password"
+            type={showPwd ? 'text' : 'password'}
             required
             placeholder="Current password"
             value={pwdForm.currentPassword}
             onChange={(e) => setPwdForm({ ...pwdForm, currentPassword: e.target.value })}
             className="input-field"
           />
+          <div>
+            <input
+              type={showPwd ? 'text' : 'password'}
+              required
+              minLength={8}
+              placeholder="New password (8+ chars, upper, lower, number)"
+              value={pwdForm.newPassword}
+              onChange={(e) => setPwdForm({ ...pwdForm, newPassword: e.target.value })}
+              className="input-field"
+            />
+            <PasswordStrength password={pwdForm.newPassword} />
+          </div>
           <input
-            type="password"
-            required
-            minLength={8}
-            placeholder="New password (8+ chars, upper, lower, number)"
-            value={pwdForm.newPassword}
-            onChange={(e) => setPwdForm({ ...pwdForm, newPassword: e.target.value })}
-            className="input-field"
-          />
-          <input
-            type="password"
+            type={showPwd ? 'text' : 'password'}
             required
             placeholder="Confirm new password"
             value={pwdForm.confirmPassword}

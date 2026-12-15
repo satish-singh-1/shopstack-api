@@ -1,5 +1,6 @@
 package e_commerce.com.common.util;
 
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -11,7 +12,7 @@ public final class SecurityUtils {
         Authentication authentication =
                 SecurityContextHolder.getContext().getAuthentication();
 
-        if (authentication == null || !authentication.isAuthenticated()) {
+        if (!isAuthenticated(authentication)) {
             return null;
         }
 
@@ -19,9 +20,12 @@ public final class SecurityUtils {
     }
 
     public static boolean isAuthenticated() {
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
+        return isAuthenticated(SecurityContextHolder.getContext().getAuthentication());
+    }
 
-        return authentication != null && authentication.isAuthenticated();
+    private static boolean isAuthenticated(Authentication authentication) {
+        return authentication != null
+                && authentication.isAuthenticated()
+                && !(authentication instanceof AnonymousAuthenticationToken);
     }
 }

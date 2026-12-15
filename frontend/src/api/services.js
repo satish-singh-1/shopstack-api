@@ -18,6 +18,10 @@ export const userApi = {
   getProfile: () => apiClient.get('/api/users/profile').then((r) => r.data.data),
   updateProfile: (payload) => apiClient.put('/api/users/profile', payload).then((r) => r.data.data),
   getAll: () => apiClient.get('/api/users').then((r) => r.data.data),
+  updateRole: (id, role) =>
+    apiClient.patch(`/api/users/${id}/role`, null, { params: { role } }).then((r) => r.data.data),
+  updateStatus: (id, active) =>
+    apiClient.patch(`/api/users/${id}/status`, null, { params: { active } }).then((r) => r.data.data),
 };
 
 export const categoryApi = {

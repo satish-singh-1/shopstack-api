@@ -11,21 +11,32 @@ const apiClient = axios.create({
 
 export const TOKEN_KEY = 'shopstack_access_token';
 export const REFRESH_TOKEN_KEY = 'shopstack_refresh_token';
-export const ROLE_KEY = 'shopstack_role';
+export const LEGACY_ROLE_KEY = 'shopstack_role';
+
+const PUBLIC_AUTH_PATHS = [
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/refresh',
+  '/api/auth/logout',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password',
+];
+
+const isPublicAuthRequest = (url = '') =>
+  PUBLIC_AUTH_PATHS.some((path) => url.includes(path));
 
 export const getStoredToken = () => localStorage.getItem(TOKEN_KEY);
 export const getStoredRefreshToken = () => localStorage.getItem(REFRESH_TOKEN_KEY);
 
-export const saveAuthTokens = ({ token, refreshToken, role }) => {
+export const saveAuthTokens = ({ token, refreshToken }) => {
   if (token) localStorage.setItem(TOKEN_KEY, token);
   if (refreshToken) localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
-  if (role) localStorage.setItem(ROLE_KEY, role);
 };
 
 export const clearAuthTokens = () => {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
-  localStorage.removeItem(ROLE_KEY);
+  localStorage.removeItem(LEGACY_ROLE_KEY);
 };
 
 apiClient.interceptors.request.use((config) => {
@@ -57,14 +68,18 @@ apiClient.interceptors.response.use(
 
     if (
       error.response?.status === 401 &&
+      originalRequest &&
       !originalRequest._retry &&
-      !originalRequest.url?.includes('/api/auth/')
+      !isPublicAuthRequest(originalRequest.url)
     ) {
       const refreshToken = getStoredRefreshToken();
       if (!refreshToken) {
         clearAuthTokens();
+        window.dispatchEvent(new CustomEvent('shopstack:auth-expired'));
         return Promise.reject(error);
       }
+
+      originalRequest._retry = true;
 
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
@@ -75,7 +90,6 @@ apiClient.interceptors.response.use(
         });
       }
 
-      originalRequest._retry = true;
       isRefreshing = true;
 
       try {

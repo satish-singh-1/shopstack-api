@@ -8,13 +8,13 @@ import e_commerce.com.common.enums.Role;
 import e_commerce.com.common.exception.BadRequestException;
 import e_commerce.com.common.exception.ResourceNotFoundException;
 import e_commerce.com.common.exception.UnauthorizedException;
+import e_commerce.com.common.util.SecurityUtils;
 import e_commerce.com.security.jwt.JwtService;
 import e_commerce.com.user.entity.User;
 import e_commerce.com.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +31,7 @@ import java.util.List;
 public class AuthServiceImpl implements AuthService {
 
     private static final int MAX_FAILED_ATTEMPTS = 5;
+    private static final int MAX_OTP_ATTEMPTS = 5;
     private static final int LOCK_DURATION_MINUTES = 15;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
@@ -55,6 +56,10 @@ public class AuthServiceImpl implements AuthService {
                 .findByEmail(normalizedEmail)
                 .orElseThrow(() ->
                         new UnauthorizedException("Invalid email or password"));
+
+        if (Boolean.FALSE.equals(user.getActive())) {
+            throw new UnauthorizedException("Your account has been suspended. Please contact support.");
+        }
 
         if (user.isAccountLocked()) {
             long minsLeft = Math.max(1, Duration.between(LocalDateTime.now(), user.getLockedUntil()).toMinutes() + 1);
@@ -90,7 +95,7 @@ public class AuthServiceImpl implements AuthService {
                 .tokenType("Bearer")
                 .expiresIn(jwtExpiration)
                 .role(user.getRole().name())
-                .refreshToken(refreshToken.getToken())
+                .refreshToken(refreshToken.getClientToken())
                 .emailVerified(Boolean.TRUE.equals(user.getEmailVerified()))
                 .build();
     }
@@ -110,11 +115,15 @@ public class AuthServiceImpl implements AuthService {
                 .role(Role.ROLE_USER)
                 .emailVerified(false)
                 .failedLoginAttempts(0)
+                .tokenVersion(0)
+                .active(true)
                 .build();
 
         User savedUser = userRepository.save(user);
         String verifyOtp = issueOtp(savedUser, AuthToken.TokenType.EMAIL_VERIFY, Duration.ofHours(24));
-        log.info("Generated email verification code for {}: {}", normalizedEmail, verifyOtp);
+        if (returnDevOtp) {
+            log.info("Generated dev email verification code for {}: {}", normalizedEmail, verifyOtp);
+        }
 
         return RegisterResponse.builder()
                 .id(savedUser.getId())
@@ -130,12 +139,17 @@ public class AuthServiceImpl implements AuthService {
     public RefreshTokenResponse refreshToken(RefreshTokenRequest request, String deviceInfo, String ipAddress) {
         RefreshToken refreshToken = refreshTokenService.validateRefreshToken(request.getRefreshToken());
         User user = refreshToken.getUser();
+        if (Boolean.FALSE.equals(user.getActive()) || user.isAccountLocked()) {
+            refreshTokenService.deleteToken(refreshToken);
+            throw new UnauthorizedException("Session revoked because this account is locked or suspended.");
+        }
+
         String newAccessToken = jwtService.generateToken(user);
         RefreshToken rotatedToken = refreshTokenService.rotateRefreshToken(refreshToken, deviceInfo, ipAddress);
 
         return RefreshTokenResponse.builder()
                 .accessToken(newAccessToken)
-                .refreshToken(rotatedToken.getToken())
+                .refreshToken(rotatedToken.getClientToken())
                 .tokenType("Bearer")
                 .expiresIn(jwtExpiration)
                 .build();
@@ -143,13 +157,19 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public void logout(RefreshTokenRequest request) {
-        RefreshToken refreshToken = refreshTokenService.validateRefreshToken(request.getRefreshToken());
-        refreshTokenService.deleteToken(refreshToken);
+        try {
+            RefreshToken refreshToken = refreshTokenService.validateRefreshToken(request.getRefreshToken());
+            refreshTokenService.deleteToken(refreshToken);
+        } catch (UnauthorizedException | BadRequestException ignored) {
+            // Logout is intentionally idempotent for already-revoked or expired tokens
+        }
     }
 
     @Override
     public void logoutAll() {
         User user = getCurrentUser();
+        user.incrementTokenVersion();
+        userRepository.save(user);
         refreshTokenService.deleteByUser(user);
     }
 
@@ -176,6 +196,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    @Transactional(noRollbackFor = BadRequestException.class)
     public void verifyEmail(VerifyEmailRequest request) {
         User user = getCurrentUser();
         if (Boolean.TRUE.equals(user.getEmailVerified())) {
@@ -197,7 +218,9 @@ public class AuthServiceImpl implements AuthService {
             throw new BadRequestException("Email is already verified");
         }
         String otp = issueOtp(user, AuthToken.TokenType.EMAIL_VERIFY, Duration.ofHours(24));
-        log.info("Resent email verification code for {}: {}", user.getEmail(), otp);
+        if (returnDevOtp) {
+            log.info("Resent dev email verification code for {}: {}", user.getEmail(), otp);
+        }
 
         return OtpDispatchResponse.builder()
                 .message("Verification code sent to your email.")
@@ -211,10 +234,10 @@ public class AuthServiceImpl implements AuthService {
         String devOtp = null;
 
         User user = userRepository.findByEmail(normalizedEmail).orElse(null);
-        if (user != null) {
+        if (user != null && !Boolean.FALSE.equals(user.getActive())) {
             String otp = issueOtp(user, AuthToken.TokenType.PASSWORD_RESET, Duration.ofMinutes(15));
-            log.info("Password reset code generated for {}: {}", normalizedEmail, otp);
             if (returnDevOtp) {
+                log.info("Dev password reset code generated for {}: {}", normalizedEmail, otp);
                 devOtp = otp;
             }
         }
@@ -226,6 +249,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    @Transactional(noRollbackFor = BadRequestException.class)
     public void resetPassword(ResetPasswordRequest request) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
 
@@ -239,9 +263,10 @@ public class AuthServiceImpl implements AuthService {
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         user.setFailedLoginAttempts(0);
         user.setLockedUntil(null);
+        user.incrementTokenVersion();
         userRepository.save(user);
 
-        // Revoke all active refresh sessions when password is reset
+        // Revoke all active refresh sessions and prior JWTs when password is reset
         refreshTokenService.deleteByUser(user);
     }
 
@@ -258,9 +283,10 @@ public class AuthServiceImpl implements AuthService {
         }
 
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        user.incrementTokenVersion();
         userRepository.save(user);
 
-        // Revoke active refresh tokens so stolen sessions cannot continue
+        // Revoke active refresh tokens and prior JWTs so stolen sessions cannot continue
         refreshTokenService.deleteByUser(user);
     }
 
@@ -275,6 +301,7 @@ public class AuthServiceImpl implements AuthService {
                 .tokenType(type)
                 .expiresAt(LocalDateTime.now().plus(ttl))
                 .used(false)
+                .failedAttempts(0)
                 .build();
 
         authTokenRepository.save(token);
@@ -287,18 +314,33 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new BadRequestException("Invalid or expired verification code"));
 
         if (token.isExpired()) {
+            token.setUsed(true);
+            authTokenRepository.save(token);
             throw new BadRequestException("Verification code has expired. Please request a new one.");
         }
 
         if (!passwordEncoder.matches(rawOtp.trim(), token.getTokenCode())) {
-            throw new BadRequestException("Invalid verification code");
+            int attempts = token.safeFailedAttempts() + 1;
+            token.setFailedAttempts(attempts);
+            if (attempts >= MAX_OTP_ATTEMPTS) {
+                token.setUsed(true);
+                authTokenRepository.save(token);
+                throw new BadRequestException("Too many invalid verification attempts. Please request a new code.");
+            }
+            authTokenRepository.save(token);
+            throw new BadRequestException(
+                    "Invalid verification code (" + (MAX_OTP_ATTEMPTS - attempts) + " attempt(s) remaining)"
+            );
         }
 
         return token;
     }
 
     private User getCurrentUser() {
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        String email = SecurityUtils.getCurrentUserEmail();
+        if (email == null) {
+            throw new UnauthorizedException("Authentication required");
+        }
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
     }

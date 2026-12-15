@@ -19,6 +19,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
@@ -262,6 +264,77 @@ class AuthServiceImplTest {
         authService.resetPassword(resetReq);
 
         assertThat(savedToken.getUsed()).isTrue();
+        assertThat(mockUser.safeTokenVersion()).isEqualTo(1);
         then(refreshTokenService).should().deleteByUser(mockUser);
+    }
+
+    @Test
+    @DisplayName("login() - should reject suspended account")
+    void login_SuspendedUser_ThrowsUnauthorizedException() {
+        mockUser.setActive(false);
+        LoginRequest request = new LoginRequest();
+        request.setEmail("john@example.com");
+        request.setPassword("Password123");
+
+        given(userRepository.findByEmail("john@example.com")).willReturn(Optional.of(mockUser));
+
+        assertThatThrownBy(() -> authService.login(request))
+                .isInstanceOf(UnauthorizedException.class)
+                .hasMessageContaining("suspended");
+    }
+
+    @Test
+    @DisplayName("logoutAll() - should increment tokenVersion and revoke all refresh sessions")
+    void logoutAll_ValidUser_BumpsTokenVersionAndClearsSessions() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("john@example.com", null, java.util.List.of())
+        );
+        try {
+            given(userRepository.findByEmail("john@example.com")).willReturn(Optional.of(mockUser));
+
+            authService.logoutAll();
+
+            assertThat(mockUser.safeTokenVersion()).isEqualTo(1);
+            then(userRepository).should().save(mockUser);
+            then(refreshTokenService).should().deleteByUser(mockUser);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    @DisplayName("verifyEmail() - should invalidate OTP after 5 wrong guesses")
+    void verifyEmail_FiveWrongOtps_MarksTokenUsed() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("john@example.com", null, java.util.List.of())
+        );
+        try {
+            AuthToken otpToken = AuthToken.builder()
+                    .user(mockUser)
+                    .tokenCode("encoded-otp")
+                    .tokenType(AuthToken.TokenType.EMAIL_VERIFY)
+                    .expiresAt(java.time.LocalDateTime.now().plusHours(1))
+                    .used(false)
+                    .failedAttempts(4)
+                    .build();
+
+            VerifyEmailRequest req = new VerifyEmailRequest();
+            req.setOtp("000000");
+
+            given(userRepository.findByEmail("john@example.com")).willReturn(Optional.of(mockUser));
+            given(authTokenRepository.findTopByUserAndTokenTypeAndUsedFalseOrderByCreatedAtDesc(
+                    mockUser, AuthToken.TokenType.EMAIL_VERIFY
+            )).willReturn(Optional.of(otpToken));
+            given(passwordEncoder.matches("000000", "encoded-otp")).willReturn(false);
+
+            assertThatThrownBy(() -> authService.verifyEmail(req))
+                    .isInstanceOf(BadRequestException.class)
+                    .hasMessageContaining("Too many invalid verification attempts");
+
+            assertThat(otpToken.getFailedAttempts()).isEqualTo(5);
+            assertThat(otpToken.getUsed()).isTrue();
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 }

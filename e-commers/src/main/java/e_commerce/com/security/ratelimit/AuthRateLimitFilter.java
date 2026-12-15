@@ -2,6 +2,7 @@ package e_commerce.com.security.ratelimit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import e_commerce.com.common.response.ApiResponse;
+import e_commerce.com.common.util.ClientRequestUtils;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,6 +16,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -23,6 +25,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class AuthRateLimitFilter extends OncePerRequestFilter {
 
     private static final long WINDOW_MS = 60_000L;
+    private static final Set<String> RATE_LIMITED_AUTH_PATHS = Set.of(
+            "/api/auth/login",
+            "/api/auth/register",
+            "/api/auth/refresh",
+            "/api/auth/forgot-password",
+            "/api/auth/reset-password",
+            "/api/auth/verify-email",
+            "/api/auth/resend-verification"
+    );
 
     private final ObjectMapper objectMapper;
     private final Map<String, WindowBucket> buckets = new ConcurrentHashMap<>();
@@ -33,16 +44,15 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     @Value("${app.rate-limit.auth-requests-per-minute:30}")
     private int maxRequestsPerMinute;
 
+    @Value("${app.security.trust-forward-headers:false}")
+    private boolean trustForwardHeaders;
+
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         if (!rateLimitEnabled || !"POST".equalsIgnoreCase(request.getMethod())) {
             return true;
         }
-        String uri = request.getRequestURI();
-        return !("/api/auth/login".equals(uri)
-                || "/api/auth/register".equals(uri)
-                || "/api/auth/forgot-password".equals(uri)
-                || "/api/auth/reset-password".equals(uri));
+        return !RATE_LIMITED_AUTH_PATHS.contains(request.getRequestURI());
     }
 
     @Override
@@ -52,7 +62,8 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             FilterChain filterChain
     ) throws ServletException, IOException {
 
-        String clientKey = resolveClientIp(request) + ":" + request.getRequestURI();
+        String clientKey = ClientRequestUtils.extractClientIp(request, trustForwardHeaders)
+                + ":" + request.getRequestURI();
         long now = System.currentTimeMillis();
 
         WindowBucket bucket = buckets.compute(clientKey, (key, existing) -> {
@@ -79,14 +90,6 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
-    }
-
-    private String resolveClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 
     private static final class WindowBucket {

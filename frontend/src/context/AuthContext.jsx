@@ -3,8 +3,8 @@ import {
   clearAuthTokens,
   getStoredRefreshToken,
   getStoredToken,
-  ROLE_KEY,
   saveAuthTokens,
+  TOKEN_KEY,
 } from '../api/client';
 import { authApi, cartApi, notificationApi, userApi, wishlistApi } from '../api/services';
 
@@ -12,11 +12,18 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [role, setRole] = useState(() => localStorage.getItem(ROLE_KEY));
   const [loading, setLoading] = useState(Boolean(getStoredToken()));
   const [cartCount, setCartCount] = useState(0);
   const [unreadCount, setUnreadCount] = useState(0);
   const [wishlistIds, setWishlistIds] = useState([]);
+
+  const resetLocalAuth = useCallback(() => {
+    clearAuthTokens();
+    setUser(null);
+    setCartCount(0);
+    setUnreadCount(0);
+    setWishlistIds([]);
+  }, []);
 
   const refreshCounts = useCallback(async () => {
     if (!getStoredToken()) {
@@ -31,11 +38,7 @@ export function AuthProvider({ children }) {
         notificationApi.getUnread(),
         wishlistApi.getAll(),
       ]);
-      if (cartRes.status === 'fulfilled') {
-        setCartCount(cartRes.value?.totalItems || 0);
-      } else {
-        setCartCount(0);
-      }
+      setCartCount(cartRes.status === 'fulfilled' ? cartRes.value?.totalItems || 0 : 0);
       if (unreadRes.status === 'fulfilled') {
         setUnreadCount(Array.isArray(unreadRes.value) ? unreadRes.value.length : 0);
       }
@@ -47,27 +50,30 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const loadSession = useCallback(async () => {
-    if (!getStoredToken()) {
-      setUser(null);
-      setRole(null);
-      setLoading(false);
-      return;
-    }
-    try {
-      const profile = await userApi.getProfile();
-      setUser(profile);
-      setRole(profile.role);
-      localStorage.setItem(ROLE_KEY, profile.role);
-      await refreshCounts();
-    } catch {
-      clearAuthTokens();
-      setUser(null);
-      setRole(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [refreshCounts]);
+  const loadSession = useCallback(
+    async ({ throwOnError = false } = {}) => {
+      if (!getStoredToken()) {
+        resetLocalAuth();
+        setLoading(false);
+        return null;
+      }
+      try {
+        const profile = await userApi.getProfile();
+        setUser(profile);
+        await refreshCounts();
+        return profile;
+      } catch (err) {
+        resetLocalAuth();
+        if (throwOnError) {
+          throw err;
+        }
+        return null;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [refreshCounts, resetLocalAuth]
+  );
 
   useEffect(() => {
     loadSession();
@@ -75,25 +81,33 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const handleExpired = () => {
-      setUser(null);
-      setRole(null);
-      setCartCount(0);
-      setUnreadCount(0);
-      setWishlistIds([]);
+      resetLocalAuth();
+    };
+    const handleStorageChange = (event) => {
+      if (event.key === TOKEN_KEY) {
+        if (!event.newValue) {
+          resetLocalAuth();
+        } else {
+          loadSession();
+        }
+      }
     };
     window.addEventListener('shopstack:auth-expired', handleExpired);
-    return () => window.removeEventListener('shopstack:auth-expired', handleExpired);
-  }, []);
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('shopstack:auth-expired', handleExpired);
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [loadSession, resetLocalAuth]);
 
   const login = async (credentials) => {
     const data = await authApi.login(credentials);
     saveAuthTokens({
       token: data.token,
       refreshToken: data.refreshToken,
-      role: data.role,
     });
-    await loadSession();
-    return data;
+    const profile = await loadSession({ throwOnError: true });
+    return { ...data, role: profile?.role || data.role };
   };
 
   const register = async (payload) => {
@@ -107,14 +121,19 @@ export function AuthProvider({ children }) {
     } catch {
       // Clear local state regardless
     } finally {
-      clearAuthTokens();
-      setUser(null);
-      setRole(null);
-      setCartCount(0);
-      setUnreadCount(0);
-      setWishlistIds([]);
+      resetLocalAuth();
     }
   };
+
+  const logoutAll = async () => {
+    try {
+      await authApi.logoutAll();
+    } finally {
+      resetLocalAuth();
+    }
+  };
+
+  const role = user?.role || null;
 
   return (
     <AuthContext.Provider
@@ -130,6 +149,7 @@ export function AuthProvider({ children }) {
         login,
         register,
         logout,
+        logoutAll,
         refreshCounts,
         reloadProfile: loadSession,
       }}

@@ -87,7 +87,7 @@ public class ReviewServiceImpl implements ReviewService {
                 .orElseThrow(() -> new ResourceNotFoundException("Review not found"));
 
         if (!review.getUser().getId().equals(user.getId())) {
-            throw new BadRequestException("You can only update your own reviews");
+            throw new AccessDeniedException("You can only update your own reviews");
         }
 
         if (request.getRating() < 1 || request.getRating() > 5) {

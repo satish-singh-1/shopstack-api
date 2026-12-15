@@ -1,16 +1,17 @@
 package e_commerce.com.user.service;
 
+import e_commerce.com.auth.service.RefreshTokenService;
 import e_commerce.com.common.enums.Role;
 import e_commerce.com.common.exception.BadRequestException;
 import e_commerce.com.common.exception.ResourceNotFoundException;
+import e_commerce.com.common.exception.UnauthorizedException;
+import e_commerce.com.common.util.SecurityUtils;
 import e_commerce.com.user.dto.UpdateProfileRequest;
 import e_commerce.com.user.dto.UserRequest;
 import e_commerce.com.user.dto.UserResponse;
 import e_commerce.com.user.entity.User;
 import e_commerce.com.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,7 @@ public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final RefreshTokenService refreshTokenService;
 
     @Override
     public UserResponse createUser(UserRequest request) {
@@ -40,6 +42,8 @@ public class UserServiceImpl implements UserService {
                 .role(Role.ROLE_USER)
                 .emailVerified(false)
                 .failedLoginAttempts(0)
+                .tokenVersion(0)
+                .active(true)
                 .build();
         User savedUser = userRepository.save(user);
 
@@ -68,9 +72,45 @@ public class UserServiceImpl implements UserService {
                 .toList();
     }
 
+    @Override
+    public UserResponse updateUserRole(Long userId, Role role) {
+        User admin = getAuthenticatedUser();
+        if (admin.getId().equals(userId)) {
+            throw new BadRequestException("Administrators cannot modify their own role");
+        }
+        User target = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        target.setRole(role);
+        target.incrementTokenVersion();
+        User saved = userRepository.save(target);
+        refreshTokenService.deleteByUser(saved);
+        return mapToResponse(saved);
+    }
+
+    @Override
+    public UserResponse updateUserStatus(Long userId, boolean active) {
+        User admin = getAuthenticatedUser();
+        if (admin.getId().equals(userId)) {
+            throw new BadRequestException("Administrators cannot suspend their own account");
+        }
+        User target = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        target.setActive(active);
+        if (active) {
+            target.setFailedLoginAttempts(0);
+            target.setLockedUntil(null);
+        } else {
+            target.incrementTokenVersion();
+            refreshTokenService.deleteByUser(target);
+        }
+        return mapToResponse(userRepository.save(target));
+    }
+
     private User getAuthenticatedUser() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        String email = authentication.getName();
+        String email = SecurityUtils.getCurrentUserEmail();
+        if (email == null) {
+            throw new UnauthorizedException("Authentication required");
+        }
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
     }
@@ -82,6 +122,7 @@ public class UserServiceImpl implements UserService {
                 .email(user.getEmail())
                 .role(user.getRole().name())
                 .emailVerified(Boolean.TRUE.equals(user.getEmailVerified()))
+                .active(!Boolean.FALSE.equals(user.getActive()))
                 .build();
     }
 }

@@ -3,9 +3,11 @@ package e_commerce.com.auth.controller;
 import e_commerce.com.auth.dto.*;
 import e_commerce.com.auth.service.AuthService;
 import e_commerce.com.common.response.ApiResponse;
+import e_commerce.com.common.util.ClientRequestUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -19,6 +21,9 @@ public class AuthController {
 
     private final AuthService authService;
 
+    @Value("${app.security.trust-forward-headers:false}")
+    private boolean trustForwardHeaders;
+
     /** Login — returns access token + per-device refresh token */
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(
@@ -26,7 +31,11 @@ public class AuthController {
             HttpServletRequest httpRequest
     ) {
         return ResponseEntity.ok(
-                authService.login(request, extractUserAgent(httpRequest), extractClientIp(httpRequest))
+                authService.login(
+                        request,
+                        ClientRequestUtils.extractUserAgent(httpRequest),
+                        ClientRequestUtils.extractClientIp(httpRequest, trustForwardHeaders)
+                )
         );
     }
 
@@ -49,7 +58,11 @@ public class AuthController {
             HttpServletRequest httpRequest
     ) {
         return ResponseEntity.ok(
-                authService.refreshToken(request, extractUserAgent(httpRequest), extractClientIp(httpRequest))
+                authService.refreshToken(
+                        request,
+                        ClientRequestUtils.extractUserAgent(httpRequest),
+                        ClientRequestUtils.extractClientIp(httpRequest, trustForwardHeaders)
+                )
         );
     }
 
@@ -140,18 +153,5 @@ public class AuthController {
         return ResponseEntity.ok(
                 new ApiResponse<>(true, "Password updated successfully", null)
         );
-    }
-
-    private String extractUserAgent(HttpServletRequest request) {
-        String ua = request.getHeader("User-Agent");
-        return (ua != null && !ua.isBlank()) ? ua : "Web Browser";
-    }
-
-    private String extractClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 }

@@ -46,7 +46,23 @@ public class User extends BaseEntity {
     @Column(name = "locked_until")
     private LocalDateTime lockedUntil;
 
+    @Builder.Default
+    @Column(name = "token_version", nullable = false)
+    private Integer tokenVersion = 0;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private Boolean active = true;
+
     public boolean isAccountLocked() {
         return lockedUntil != null && LocalDateTime.now().isBefore(lockedUntil);
+    }
+
+    public int safeTokenVersion() {
+        return tokenVersion == null ? 0 : tokenVersion;
+    }
+
+    public void incrementTokenVersion() {
+        this.tokenVersion = safeTokenVersion() + 1;
     }
 }

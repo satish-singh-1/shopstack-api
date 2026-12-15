@@ -21,8 +21,10 @@ import {
   orderApi,
   paymentApi,
   productApi,
+  userApi,
 } from '../api/services';
 import { extractErrorMessage } from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
 const TABS = [
@@ -32,11 +34,13 @@ const TABS = [
   { id: 'coupons', label: 'Coupons', icon: TicketPercent },
   { id: 'orders', label: 'Orders', icon: ClipboardList },
   { id: 'payments', label: 'Payments', icon: CreditCard },
+  { id: 'users', label: 'Users & Access', icon: Users },
 ];
 
 const ORDER_STATUSES = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
 
 export default function AdminDashboardPage() {
+  const { user: currentUser } = useAuth();
   const toast = useToast();
   const [tab, setTab] = useState('overview');
 
@@ -46,6 +50,7 @@ export default function AdminDashboardPage() {
   const [coupons, setCoupons] = useState([]);
   const [orders, setOrders] = useState([]);
   const [payments, setPayments] = useState([]);
+  const [users, setUsers] = useState([]);
 
   // Product Form State
   const [editingProductId, setEditingProductId] = useState(null);
@@ -74,13 +79,14 @@ export default function AdminDashboardPage() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [dash, prods, cats, coups, ords, pays] = await Promise.all([
+      const [dash, prods, cats, coups, ords, pays, userList] = await Promise.all([
         adminApi.getDashboard(),
         productApi.getAll({ page: 0, size: 50, sortBy: 'id', sortDir: 'desc' }),
         categoryApi.getAll(),
         couponApi.getAll(),
         orderApi.getAll({ page: 0, size: 30 }),
         paymentApi.getAll(),
+        userApi.getAll(),
       ]);
       setStats(dash);
       setProducts(prods.content || []);
@@ -88,6 +94,7 @@ export default function AdminDashboardPage() {
       setCoupons(coups || []);
       setOrders(ords.content || []);
       setPayments(pays || []);
+      setUsers(userList || []);
     } catch (err) {
       toast.error(extractErrorMessage(err));
     }
@@ -216,6 +223,28 @@ export default function AdminDashboardPage() {
     try {
       await orderApi.updateStatus(orderId, newStatus);
       toast.success(`Order status updated to ${newStatus}`);
+      await loadAll();
+    } catch (err) {
+      toast.error(extractErrorMessage(err));
+    }
+  };
+
+  // User Role & Status Handlers
+  const handleUserRoleChange = async (userId, newRole) => {
+    try {
+      await userApi.updateRole(userId, newRole);
+      toast.success('User role updated and active sessions invalidated');
+      await loadAll();
+    } catch (err) {
+      toast.error(extractErrorMessage(err));
+    }
+  };
+
+  const handleToggleUserStatus = async (u) => {
+    try {
+      const nextActive = !u.active;
+      await userApi.updateStatus(u.id, nextActive);
+      toast.success(nextActive ? 'User account activated' : 'User account suspended');
       await loadAll();
     } catch (err) {
       toast.error(extractErrorMessage(err));
@@ -633,11 +662,89 @@ export default function AdminDashboardPage() {
           </table>
         </div>
       )}
+
+      {/* USERS & ACCESS TAB */}
+      {tab === 'users' && (
+        <div className="card overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-slate-200 dark:border-slate-800 text-xs uppercase text-slate-500">
+              <tr>
+                <th className="p-3.5">Name</th>
+                <th className="p-3.5">Email</th>
+                <th className="p-3.5">Verified</th>
+                <th className="p-3.5">Role</th>
+                <th className="p-3.5">Status</th>
+                <th className="p-3.5 text-right">Access Control</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {users.map((u) => {
+                const isSelf = currentUser?.id === u.id;
+                return (
+                  <tr key={u.id}>
+                    <td className="p-3.5 font-medium">
+                      {u.name} {isSelf && <span className="text-xs text-indigo-500">(You)</span>}
+                    </td>
+                    <td className="p-3.5 text-slate-500">{u.email}</td>
+                    <td className="p-3.5">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                          u.emailVerified
+                            ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300'
+                        }`}
+                      >
+                        {u.emailVerified ? 'Verified' : 'Unverified'}
+                      </span>
+                    </td>
+                    <td className="p-3.5">
+                      <select
+                        value={u.role}
+                        disabled={isSelf}
+                        onChange={(e) => handleUserRoleChange(u.id, e.target.value)}
+                        className="input-field py-1 text-xs w-36"
+                      >
+                        <option value="ROLE_USER">ROLE_USER</option>
+                        <option value="ROLE_ADMIN">ROLE_ADMIN</option>
+                      </select>
+                    </td>
+                    <td className="p-3.5">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                          u.active !== false
+                            ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-rose-50 dark:bg-rose-950 text-rose-700 dark:text-rose-300'
+                        }`}
+                      >
+                        {u.active !== false ? 'Active' : 'Suspended'}
+                      </span>
+                    </td>
+                    <td className="p-3.5 text-right">
+                      <button
+                        disabled={isSelf}
+                        onClick={() => handleToggleUserStatus(u)}
+                        className={`text-xs font-semibold px-3 py-1 rounded-lg transition disabled:opacity-40 ${
+                          u.active !== false
+                            ? 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                            : 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                        }`}
+                      >
+                        {u.active !== false ? 'Suspend' : 'Activate'}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
 
-function StatCard({ title, value, icon: Icon, accent }) {
+function StatCard({ title, value, icon, accent }) {
+  const IconComp = icon;
   return (
     <div className="card p-5 flex items-center justify-between">
       <div>
@@ -645,7 +752,7 @@ function StatCard({ title, value, icon: Icon, accent }) {
         <p className="mt-1.5 text-2xl font-extrabold">{value}</p>
       </div>
       <div className={`rounded-2xl bg-slate-100 dark:bg-slate-800 p-3 ${accent}`}>
-        <Icon className="h-6 w-6" />
+        <IconComp className="h-6 w-6" />
       </div>
     </div>
   );

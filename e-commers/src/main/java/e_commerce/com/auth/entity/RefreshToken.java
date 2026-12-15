@@ -25,6 +25,14 @@ public class RefreshToken {
     @Column(nullable = false, unique = true)
     private String token;
 
+    /** Raw opaque token held only in memory at creation/rotation time; DB stores SHA-256 hash in {@code token}. */
+    @Transient
+    private String rawToken;
+
+    public String getClientToken() {
+        return rawToken != null ? rawToken : token;
+    }
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", referencedColumnName = "id", nullable = false)
     private User user;

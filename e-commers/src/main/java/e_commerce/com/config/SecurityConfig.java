@@ -1,5 +1,6 @@
 package e_commerce.com.config;
 
+import e_commerce.com.security.jwt.JwtAccessDeniedHandler;
 import e_commerce.com.security.jwt.JwtAuthenticationEntryPoint;
 import e_commerce.com.security.jwt.JwtFilter;
 import e_commerce.com.security.ratelimit.AuthRateLimitFilter;
@@ -32,6 +33,7 @@ public class SecurityConfig {
     private final JwtFilter jwtFilter;
     private final AuthRateLimitFilter authRateLimitFilter;
     private final JwtAuthenticationEntryPoint authenticationEntryPoint;
+    private final JwtAccessDeniedHandler accessDeniedHandler;
 
     @Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:3000,http://localhost:8080,http://localhost}")
     private String allowedOrigins;
@@ -107,10 +109,9 @@ public class SecurityConfig {
                         .anyRequest()
                         .authenticated()
 
-                ).exceptionHandling(exception ->
-                        exception.authenticationEntryPoint(
-                                authenticationEntryPoint
-                        )
+                ).exceptionHandling(exception -> exception
+                        .authenticationEntryPoint(authenticationEntryPoint)
+                        .accessDeniedHandler(accessDeniedHandler)
                 )
 
                 .addFilterBefore(

@@ -4,19 +4,26 @@ import { MemoryRouter } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import NotFoundPage from './pages/NotFoundPage';
+import ProtectedRoute from './components/ProtectedRoute';
 import { ToastProvider } from './context/ToastContext';
 
+const authState = {
+  login: vi.fn(),
+  isAuthenticated: false,
+  isAdmin: false,
+  loading: false,
+};
+
 vi.mock('./context/AuthContext', () => ({
-  useAuth: () => ({
-    login: vi.fn(),
-    isAuthenticated: false,
-    isAdmin: false,
-  }),
+  useAuth: () => authState,
 }));
 
 describe('Frontend smoke tests', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    authState.isAuthenticated = false;
+    authState.isAdmin = false;
+    authState.loading = false;
   });
 
   it('renders LoginPage with email, password, and forgot password link', () => {
@@ -44,6 +51,22 @@ describe('Frontend smoke tests', () => {
 
     expect(screen.getByText('Reset your password')).toBeInTheDocument();
     expect(screen.getByText('Send Reset Code')).toBeInTheDocument();
+  });
+
+  it('renders 403 Forbidden screen when non-admin accesses admin route', () => {
+    authState.isAuthenticated = true;
+    authState.isAdmin = false;
+
+    render(
+      <MemoryRouter>
+        <ProtectedRoute adminOnly>
+          <div>Admin Secret</div>
+        </ProtectedRoute>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Administrator Access Required')).toBeInTheDocument();
+    expect(screen.queryByText('Admin Secret')).not.toBeInTheDocument();
   });
 
   it('renders NotFoundPage for unknown routes', () => {

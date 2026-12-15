@@ -1,5 +1,6 @@
 package e_commerce.com.user.controller;
 
+import e_commerce.com.common.enums.Role;
 import e_commerce.com.common.response.ApiResponse;
 import e_commerce.com.user.dto.UpdateProfileRequest;
 import e_commerce.com.user.dto.UserRequest;
@@ -73,6 +74,38 @@ public class UserController {
                         true,
                         "Users fetched successfully",
                         userService.getAllUsers()
+                )
+        );
+    }
+
+    /** Update user role — ADMIN ONLY */
+    @PatchMapping("/{userId}/role")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<UserResponse>> updateUserRole(
+            @PathVariable Long userId,
+            @RequestParam Role role
+    ) {
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        true,
+                        "User role updated successfully",
+                        userService.updateUserRole(userId, role)
+                )
+        );
+    }
+
+    /** Activate or suspend a user account — ADMIN ONLY */
+    @PatchMapping("/{userId}/status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<UserResponse>> updateUserStatus(
+            @PathVariable Long userId,
+            @RequestParam boolean active
+    ) {
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        true,
+                        active ? "User account activated" : "User account suspended",
+                        userService.updateUserStatus(userId, active)
                 )
         );
     }

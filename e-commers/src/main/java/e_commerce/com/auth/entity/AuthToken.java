@@ -42,8 +42,16 @@ public class AuthToken {
     @Column(nullable = false)
     private Boolean used = false;
 
+    @Builder.Default
+    @Column(name = "failed_attempts", nullable = false)
+    private Integer failedAttempts = 0;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
+
+    public int safeFailedAttempts() {
+        return failedAttempts == null ? 0 : failedAttempts;
+    }
 
     @PrePersist
     protected void onCreate() {

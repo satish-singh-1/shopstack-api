@@ -233,5 +233,38 @@ class EcommerceIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalOrders").value(1))
                 .andExpect(jsonPath("$.data.totalRevenue").value(180.0));
+
+        // 12. Security checks: unauthenticated request returns structured JSON 401
+        mockMvc.perform(get("/api/users/profile"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false));
+
+        // 13. Non-admin cannot access user management (403 Forbidden)
+        mockMvc.perform(get("/api/users")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isForbidden());
+
+        // 14. Logout-all immediately invalidates existing JWT access tokens
+        mockMvc.perform(post("/api/auth/logout-all")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/users/profile")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isUnauthorized());
+
+        // 15. Re-authenticate cleanly and verify Admin suspend invalidates new JWT immediately
+        String freshUserToken = loginAndGetToken("customer@shop.com", "Password123");
+        User customer = userRepository.findByEmail("customer@shop.com").orElseThrow();
+
+        mockMvc.perform(patch("/api/users/" + customer.getId() + "/status")
+                        .param("active", "false")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.active").value(false));
+
+        mockMvc.perform(get("/api/users/profile")
+                        .header("Authorization", "Bearer " + freshUserToken))
+                .andExpect(status().isUnauthorized());
     }
 }

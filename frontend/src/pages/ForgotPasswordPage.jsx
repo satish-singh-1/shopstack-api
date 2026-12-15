@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, KeyRound, Mail, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, KeyRound, Mail, RefreshCw, ShieldCheck } from 'lucide-react';
 import { authApi } from '../api/services';
 import { extractErrorMessage } from '../api/client';
 import { useToast } from '../context/ToastContext';
+import PasswordStrength, { evaluatePassword } from '../components/PasswordStrength';
 
 export default function ForgotPasswordPage() {
   const toast = useToast();
@@ -14,11 +15,13 @@ export default function ForgotPasswordPage() {
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [devCode, setDevCode] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleRequestCode = async (e) => {
-    e.preventDefault();
+  const { isStrong } = evaluatePassword(newPassword);
+
+  const requestResetCode = async () => {
     setLoading(true);
     try {
       const res = await authApi.forgotPassword(email.trim());
@@ -34,8 +37,17 @@ export default function ForgotPasswordPage() {
     }
   };
 
+  const handleRequestCode = async (e) => {
+    e.preventDefault();
+    await requestResetCode();
+  };
+
   const handleReset = async (e) => {
     e.preventDefault();
+    if (!isStrong) {
+      toast.error('Please satisfy all password strength requirements');
+      return;
+    }
     if (newPassword !== confirmPassword) {
       toast.error('Passwords do not match');
       return;
@@ -107,13 +119,25 @@ export default function ForgotPasswordPage() {
         ) : (
           <form onSubmit={handleReset} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium mb-1.5">6-Digit Code</label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-sm font-medium">6-Digit Code</label>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={requestResetCode}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  Resend code
+                </button>
+              </div>
               <input
                 type="text"
                 required
                 maxLength={6}
+                pattern="\d{6}"
                 value={otp}
-                onChange={(e) => setOtp(e.target.value)}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
                 placeholder="123456"
                 className="input-field font-mono tracking-widest text-center text-base"
               />
@@ -121,21 +145,32 @@ export default function ForgotPasswordPage() {
 
             <div>
               <label className="block text-sm font-medium mb-1.5">New Password</label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="8+ chars, upper, lower & number"
-                className="input-field"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="8+ chars, upper, lower & number"
+                  className="input-field pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  className="absolute right-3 top-2.5 p-0.5 text-slate-400 hover:text-slate-600"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <PasswordStrength password={newPassword} />
             </div>
 
             <div>
               <label className="block text-sm font-medium mb-1.5">Confirm New Password</label>
               <input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 required
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
@@ -144,7 +179,11 @@ export default function ForgotPasswordPage() {
               />
             </div>
 
-            <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
+            <button
+              type="submit"
+              disabled={loading || otp.trim().length !== 6}
+              className="btn-primary w-full py-2.5"
+            >
               <ShieldCheck className="h-4 w-4" />
               {loading ? 'Resetting...' : 'Reset Password'}
             </button>

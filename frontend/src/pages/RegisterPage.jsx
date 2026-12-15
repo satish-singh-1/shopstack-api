@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, Eye, EyeOff, Lock, Mail, User, UserPlus } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, User, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { extractErrorMessage } from '../api/client';
+import PasswordStrength, { evaluatePassword } from '../components/PasswordStrength';
 
 export default function RegisterPage() {
   const { register, login } = useAuth();
@@ -17,13 +18,7 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const checks = {
-    length: password.length >= 8,
-    upper: /[A-Z]/.test(password),
-    lower: /[a-z]/.test(password),
-    number: /\d/.test(password),
-  };
-  const passedCount = Object.values(checks).filter(Boolean).length;
+  const { isStrong } = evaluatePassword(password);
   const passwordsMatch = confirmPassword.length === 0 || password === confirmPassword;
 
   const handleSubmit = async (e) => {
@@ -32,7 +27,7 @@ export default function RegisterPage() {
       toast.error('Passwords do not match');
       return;
     }
-    if (passedCount < 4) {
+    if (!isStrong) {
       toast.error('Please satisfy all password strength requirements');
       return;
     }
@@ -129,33 +124,7 @@ export default function RegisterPage() {
               </button>
             </div>
 
-            {/* Password Strength Bar */}
-            {password.length > 0 && (
-              <div className="mt-2.5 space-y-2">
-                <div className="grid grid-cols-4 gap-1.5">
-                  {[1, 2, 3, 4].map((step) => (
-                    <div
-                      key={step}
-                      className={`h-1.5 rounded-full transition ${
-                        passedCount >= step
-                          ? passedCount === 4
-                            ? 'bg-emerald-500'
-                            : passedCount >= 2
-                            ? 'bg-amber-500'
-                            : 'bg-rose-500'
-                          : 'bg-slate-200 dark:bg-slate-800'
-                      }`}
-                    />
-                  ))}
-                </div>
-                <div className="grid grid-cols-2 gap-1 text-[11px] text-slate-500">
-                  <Rule met={checks.length} label="8+ characters" />
-                  <Rule met={checks.upper} label="Uppercase letter" />
-                  <Rule met={checks.lower} label="Lowercase letter" />
-                  <Rule met={checks.number} label="At least 1 number" />
-                </div>
-              </div>
-            )}
+            <PasswordStrength password={password} />
           </div>
 
           <div>
@@ -191,14 +160,5 @@ export default function RegisterPage() {
         </div>
       </div>
     </div>
-  );
-}
-
-function Rule({ met, label }) {
-  return (
-    <span className={`inline-flex items-center gap-1 ${met ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''}`}>
-      <Check className={`h-3 w-3 ${met ? 'opacity-100' : 'opacity-30'}`} />
-      {label}
-    </span>
   );
 }

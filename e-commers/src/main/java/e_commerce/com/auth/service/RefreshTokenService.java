@@ -2,22 +2,27 @@ package e_commerce.com.auth.service;
 
 import e_commerce.com.auth.entity.RefreshToken;
 import e_commerce.com.auth.repository.RefreshTokenRepository;
-import e_commerce.com.common.exception.BadRequestException;
-import e_commerce.com.common.exception.ResourceNotFoundException;
+import e_commerce.com.common.exception.UnauthorizedException;
 import e_commerce.com.user.entity.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.Base64;
+import java.util.HexFormat;
 import java.util.List;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class RefreshTokenService {
 
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private final RefreshTokenRepository refreshTokenRepository;
 
     @Value("${jwt.refresh-expiration:604800000}")
@@ -30,16 +35,20 @@ public class RefreshTokenService {
 
     @Transactional
     public RefreshToken createRefreshToken(User user, String deviceInfo, String ipAddress) {
+        String rawToken = generateOpaqueToken();
         RefreshToken refreshToken = RefreshToken.builder()
                 .user(user)
-                .token(UUID.randomUUID().toString())
+                .token(sha256Hex(rawToken))
+                .rawToken(rawToken)
                 .expiryDate(Instant.now().plusMillis(refreshTokenExpiration))
                 .deviceInfo(summarizeDevice(deviceInfo))
                 .ipAddress(ipAddress)
                 .createdAt(Instant.now())
                 .build();
 
-        return refreshTokenRepository.save(refreshToken);
+        RefreshToken saved = refreshTokenRepository.save(refreshToken);
+        saved.setRawToken(rawToken);
+        return saved;
     }
 
     @Transactional
@@ -50,13 +59,18 @@ public class RefreshTokenService {
         return createRefreshToken(user, deviceInfo, ipAddress);
     }
 
-    public RefreshToken validateRefreshToken(String token) {
-        RefreshToken refreshToken = refreshTokenRepository.findByToken(token)
-                .orElseThrow(() -> new BadRequestException("Invalid refresh token"));
+    public RefreshToken validateRefreshToken(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            throw new UnauthorizedException("Invalid refresh token");
+        }
+        String hashed = sha256Hex(rawToken.trim());
+        RefreshToken refreshToken = refreshTokenRepository.findByToken(hashed)
+                .orElseGet(() -> refreshTokenRepository.findByToken(rawToken.trim())
+                        .orElseThrow(() -> new UnauthorizedException("Invalid or revoked refresh token")));
 
         if (refreshToken.isExpired()) {
             refreshTokenRepository.delete(refreshToken);
-            throw new BadRequestException("Refresh token has expired. Please log in again.");
+            throw new UnauthorizedException("Refresh token has expired. Please log in again.");
         }
 
         return refreshToken;
@@ -73,7 +87,7 @@ public class RefreshTokenService {
     @Transactional
     public void revokeSession(Long sessionId, User user) {
         RefreshToken session = refreshTokenRepository.findByIdAndUser(sessionId, user)
-                .orElseThrow(() -> new ResourceNotFoundException("Session not found"));
+                .orElseThrow(() -> new e_commerce.com.common.exception.ResourceNotFoundException("Session not found"));
         refreshTokenRepository.delete(session);
     }
 
@@ -87,14 +101,26 @@ public class RefreshTokenService {
         refreshTokenRepository.deleteByUser(user);
     }
 
+    private String generateOpaqueToken() {
+        byte[] bytes = new byte[32];
+        SECURE_RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private String sha256Hex(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 algorithm unavailable", ex);
+        }
+    }
+
     private String summarizeDevice(String userAgent) {
         if (userAgent == null || userAgent.isBlank()) {
             return "Web Browser";
         }
         String ua = userAgent.trim();
-        if (ua.length() > 120) {
-            return ua.substring(0, 120);
-        }
-        return ua;
+        return ua.length() > 120 ? ua.substring(0, 120) : ua;
     }
 }
