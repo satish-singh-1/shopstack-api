@@ -9,13 +9,17 @@ import e_commerce.com.product.dto.ProductSearchRequest;
 import e_commerce.com.product.entity.Product;
 import e_commerce.com.product.repository.ProductRepository;
 import e_commerce.com.product.specification.ProductSpecification;
+import e_commerce.com.review.repository.ReviewRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -24,6 +28,7 @@ public class ProductServiceImpl implements ProductService {
 
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final ReviewRepository reviewRepository;
 
     @Override
     public ProductResponse createProduct(ProductRequest request) {
@@ -44,23 +49,31 @@ public class ProductServiceImpl implements ProductService {
 
         Product savedProduct = productRepository.save(product);
 
-        return mapToResponse(savedProduct);
+        return mapToResponse(savedProduct, 0.0, 0L);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Page<ProductResponse> getAllProducts(Pageable pageable) {
-        return productRepository.findAll(pageable)
-                .map(this::mapToResponse);
+        Page<Product> page = productRepository.findAll(pageable);
+        Map<Long, RatingStats> statsMap = fetchRatingStats(page.getContent());
+        return page.map(product -> {
+            RatingStats stats = statsMap.getOrDefault(product.getId(), RatingStats.EMPTY);
+            return mapToResponse(product, stats.avg(), stats.count());
+        });
     }
 
     @Override
+    @Transactional(readOnly = true)
     public ProductResponse getProductById(Long id) {
 
         Product product = productRepository.findById(id)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Product not found"));
 
-        return mapToResponse(product);
+        Map<Long, RatingStats> statsMap = fetchRatingStats(List.of(product));
+        RatingStats stats = statsMap.getOrDefault(product.getId(), RatingStats.EMPTY);
+        return mapToResponse(product, stats.avg(), stats.count());
     }
 
     @Override
@@ -82,8 +95,9 @@ public class ProductServiceImpl implements ProductService {
         product.setCategory(category);
 
         Product updatedProduct = productRepository.save(product);
-
-        return mapToResponse(updatedProduct);
+        Map<Long, RatingStats> statsMap = fetchRatingStats(List.of(updatedProduct));
+        RatingStats stats = statsMap.getOrDefault(updatedProduct.getId(), RatingStats.EMPTY);
+        return mapToResponse(updatedProduct, stats.avg(), stats.count());
     }
 
     @Override
@@ -97,18 +111,41 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ProductResponse> searchProducts(ProductSearchRequest searchRequest) {
+        List<Product> products = productRepository.findAll(
+                ProductSpecification.buildSpecification(searchRequest)
+        );
+        Map<Long, RatingStats> statsMap = fetchRatingStats(products);
 
-        return productRepository.findAll(
-                        ProductSpecification.buildSpecification(searchRequest)
-                )
-                .stream()
-                .map(this::mapToResponse)
+        return products.stream()
+                .map(product -> {
+                    RatingStats stats = statsMap.getOrDefault(product.getId(), RatingStats.EMPTY);
+                    return mapToResponse(product, stats.avg(), stats.count());
+                })
                 .toList();
     }
 
-    private ProductResponse mapToResponse(Product product) {
+    private Map<Long, RatingStats> fetchRatingStats(List<Product> products) {
+        if (products == null || products.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Long> ids = products.stream().map(Product::getId).toList();
+        List<Object[]> rows = reviewRepository.findRatingStatsByProductIds(ids);
+        if (rows == null || rows.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, RatingStats> map = new HashMap<>();
+        for (Object[] row : rows) {
+            Long productId = ((Number) row[0]).longValue();
+            double avg = row[1] != null ? Math.round(((Number) row[1]).doubleValue() * 10.0) / 10.0 : 0.0;
+            long count = row[2] != null ? ((Number) row[2]).longValue() : 0L;
+            map.put(productId, new RatingStats(avg, count));
+        }
+        return map;
+    }
 
+    private ProductResponse mapToResponse(Product product, double averageRating, long reviewCount) {
         return ProductResponse.builder()
                 .id(product.getId())
                 .name(product.getName())
@@ -119,6 +156,12 @@ public class ProductServiceImpl implements ProductService {
                 .active(product.getActive())
                 .categoryId(product.getCategory().getId())
                 .categoryName(product.getCategory().getName())
+                .averageRating(averageRating)
+                .reviewCount(reviewCount)
                 .build();
+    }
+
+    private record RatingStats(double avg, long count) {
+        static final RatingStats EMPTY = new RatingStats(0.0, 0L);
     }
 }

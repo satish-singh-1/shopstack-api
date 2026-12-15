@@ -8,7 +8,7 @@ import e_commerce.com.product.dto.ProductResponse;
 import e_commerce.com.product.entity.Product;
 import e_commerce.com.product.repository.ProductRepository;
 import e_commerce.com.product.service.ProductServiceImpl;
-import e_commerce.com.product.specification.ProductSpecification;
+import e_commerce.com.review.repository.ReviewRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,6 +34,7 @@ class ProductServiceImplTest {
 
     @Mock private ProductRepository productRepository;
     @Mock private CategoryRepository categoryRepository;
+    @Mock private ReviewRepository reviewRepository;
 
     @InjectMocks
     private ProductServiceImpl productService;
