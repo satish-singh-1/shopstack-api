@@ -225,7 +225,7 @@ export default function CartPage() {
                       setCouponCode(e.target.value);
                       setAppliedCoupon(null);
                     }}
-                    placeholder="WELCOME10 or FLAT20"
+                    placeholder="WELCOME10, FLAT20, or FESTIVE15"
                     className="input-field pl-9 uppercase"
                   />
                 </div>

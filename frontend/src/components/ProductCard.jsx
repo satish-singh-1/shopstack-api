@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Heart, ShoppingCart, Package } from 'lucide-react';
+import { Heart, ShoppingCart, Package, Star } from 'lucide-react';
 
 export default function ProductCard({
   product,
@@ -9,6 +9,8 @@ export default function ProductCard({
   busyId,
 }) {
   const outOfStock = !product.active || product.stock <= 0;
+  const lowStock = !outOfStock && product.stock <= 5;
+  const hasReviews = Number(product.reviewCount || 0) > 0;
 
   return (
     <div className="card group flex flex-col overflow-hidden transition hover:shadow-md hover:border-indigo-300 dark:hover:border-indigo-700">
@@ -33,21 +35,40 @@ export default function ProductCard({
           {product.categoryName || 'General'}
         </span>
 
-        {outOfStock && (
+        {outOfStock ? (
           <span className="absolute right-3 top-3 rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white">
             Out of stock
           </span>
-        )}
+        ) : lowStock ? (
+          <span className="absolute right-3 top-3 rounded-lg bg-amber-500 px-2.5 py-1 text-xs font-semibold text-white">
+            Only {product.stock} left
+          </span>
+        ) : null}
       </Link>
 
       <div className="flex flex-1 flex-col p-4">
-        <Link
-          to={`/products/${product.id}`}
-          className="text-base font-semibold text-slate-900 dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400 line-clamp-1"
-        >
-          {product.name}
-        </Link>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 line-clamp-2 flex-1">
+        <div className="flex items-start justify-between gap-2">
+          <Link
+            to={`/products/${product.id}`}
+            className="text-base font-semibold text-slate-900 dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400 line-clamp-1"
+          >
+            {product.name}
+          </Link>
+        </div>
+
+        {hasReviews ? (
+          <div className="mt-1 flex items-center gap-1.5 text-xs">
+            <span className="inline-flex items-center gap-1 rounded bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 font-semibold text-amber-600 dark:text-amber-400">
+              <Star className="h-3 w-3 fill-current" />
+              {Number(product.averageRating).toFixed(1)}
+            </span>
+            <span className="text-slate-400">({product.reviewCount} reviews)</span>
+          </div>
+        ) : (
+          <span className="mt-1 text-xs text-slate-400">New arrival</span>
+        )}
+
+        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 line-clamp-2 flex-1">
           {product.description || 'Quality curated product ready for fast delivery.'}
         </p>
 

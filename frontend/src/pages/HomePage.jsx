@@ -47,7 +47,7 @@ export default function HomePage() {
           setPageInfo({ page: 0, totalPages: 1, totalElements: (list || []).length });
         } else {
           setIsFiltering(false);
-          const data = await productApi.getAll({ page, size: 8, sortBy, sortDir });
+          const data = await productApi.getAll({ page, size: 12, sortBy, sortDir });
           setProducts(data.content || []);
           setPageInfo({
             page: data.number ?? 0,
@@ -134,22 +134,26 @@ export default function HomePage() {
         <div className="max-w-2xl space-y-4">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur">
             <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-            ShopStack Storefront · Live Inventory & Coupons
+            Season Sale · Free Express Shipping on Orders $100+
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-            Curated tech, everyday carry, and workspace essentials.
+            Everyday tech, audio, workspace gear, and modern essentials.
           </h1>
           <p className="text-sm sm:text-base text-indigo-100">
-            Browse products, apply promo codes at checkout, and track every order with instant notifications.
+            Explore verified products across 6 departments, apply instant promo codes at checkout, and track every shipment in real time.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-medium border border-white/20">
               <Tag className="h-3.5 w-3.5 text-amber-300" />
-              Use <strong>WELCOME10</strong> (10% off $50+)
+              Code <strong>WELCOME10</strong> (10% off $50+)
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-medium border border-white/20">
               <Tag className="h-3.5 w-3.5 text-emerald-300" />
-              Use <strong>FLAT20</strong> ($20 off $100+)
+              Code <strong>FESTIVE15</strong> (15% off $150+)
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-medium border border-white/20">
+              <Tag className="h-3.5 w-3.5 text-sky-300" />
+              Code <strong>FLAT20</strong> ($20 off $100+)
             </span>
           </div>
         </div>
