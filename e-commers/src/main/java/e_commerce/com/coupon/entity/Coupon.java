@@ -48,4 +48,7 @@ public class Coupon extends BaseEntity {
     @Builder.Default
     @Column(nullable = false)
     private Boolean active = true;
+
+    @Version
+    private Long version;
 }

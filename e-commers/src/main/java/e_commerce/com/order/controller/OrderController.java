@@ -22,17 +22,18 @@ public class OrderController {
 
     // ─── User Endpoints ─────────────────────────────────────────────────────────
 
-    /** Place an order from the authenticated user's cart */
+    /** Place an order from the authenticated user's cart (supports optional Idempotency-Key header) */
     @PostMapping("/create")
     public ResponseEntity<ApiResponse<OrderResponse>> createOrder(
-            @Valid @RequestBody OrderRequest request
+            @Valid @RequestBody OrderRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey
     ) {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(new ApiResponse<>(
                         true,
                         "Order placed successfully",
-                        orderService.createOrder(request)
+                        orderService.createOrder(request, idempotencyKey)
                 ));
     }
 

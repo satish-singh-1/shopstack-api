@@ -143,9 +143,10 @@ class EcommerceIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalItems").value(2));
 
-        // 6. User places order with SAVE10 -> total should be 200 - 20 = 180.00
+        // 6. User places order with SAVE10 & Idempotency-Key -> total should be 200 - 20 = 180.00
         MvcResult orderRes = mockMvc.perform(post("/api/orders/create")
                         .header("Authorization", "Bearer " + userToken)
+                        .header("Idempotency-Key", "checkout-e2e-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -159,6 +160,20 @@ class EcommerceIntegrationTest {
                 .andReturn();
         long orderId = objectMapper.readTree(orderRes.getResponse().getContentAsString())
                 .path("data").path("id").asLong();
+
+        // Duplicate checkout with same Idempotency-Key returns same order without error
+        mockMvc.perform(post("/api/orders/create")
+                        .header("Authorization", "Bearer " + userToken)
+                        .header("Idempotency-Key", "checkout-e2e-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "shippingAddress": "42 Baker Street",
+                                  "couponCode": "SAVE10"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.id").value(orderId));
 
         // 7. Verify product stock decremented from 5 to 3
         mockMvc.perform(get("/api/products/" + productId)

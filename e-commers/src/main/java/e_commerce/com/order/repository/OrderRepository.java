@@ -12,8 +12,11 @@ import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
+
+    Optional<Order> findByUserAndIdempotencyKey(User user, String idempotencyKey);
 
     List<Order> findByUser(User user);
 

@@ -7,7 +7,11 @@ import org.springframework.data.domain.Pageable;
 
 public interface OrderService {
 
-    OrderResponse createOrder(OrderRequest request);
+    default OrderResponse createOrder(OrderRequest request) {
+        return createOrder(request, null);
+    }
+
+    OrderResponse createOrder(OrderRequest request, String idempotencyKey);
 
     OrderResponse getOrderById(Long orderId);
 

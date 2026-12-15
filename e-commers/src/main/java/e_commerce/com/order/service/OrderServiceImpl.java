@@ -47,9 +47,21 @@ public class OrderServiceImpl implements OrderService {
     private final CouponService couponService;
 
     @Override
-    public OrderResponse createOrder(OrderRequest request) {
+    public OrderResponse createOrder(OrderRequest request, String idempotencyKey) {
 
         User user = getCurrentUser();
+
+        String scopedKey = (idempotencyKey != null && !idempotencyKey.isBlank())
+                ? user.getId() + ":" + idempotencyKey.trim()
+                : null;
+
+        if (scopedKey != null) {
+            Order existing = orderRepository.findByUserAndIdempotencyKey(user, scopedKey)
+                    .orElse(null);
+            if (existing != null) {
+                return mapToResponse(existing);
+            }
+        }
 
         Cart cart = cartRepository.findByUser(user)
                 .orElseThrow(() -> new ResourceNotFoundException("Cart not found"));
@@ -60,6 +72,7 @@ public class OrderServiceImpl implements OrderService {
 
         Order order = Order.builder()
                 .orderNumber("ORD-" + UUID.randomUUID())
+                .idempotencyKey(scopedKey)
                 .user(user)
                 .orderStatus(OrderStatus.PENDING)
                 .paymentStatus(PaymentStatus.PENDING)
@@ -69,7 +82,8 @@ public class OrderServiceImpl implements OrderService {
         BigDecimal subtotal = BigDecimal.ZERO;
 
         for (CartItem cartItem : cart.getItems()) {
-            Product product = cartItem.getProduct();
+            Product product = productRepository.findByIdForUpdate(cartItem.getProduct().getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
 
             if (Boolean.FALSE.equals(product.getActive())) {
                 throw new BadRequestException("Product is no longer available: " + product.getName());
@@ -228,7 +242,8 @@ public class OrderServiceImpl implements OrderService {
 
     private void restoreStockAndRefund(Order order) {
         for (OrderItem item : order.getOrderItems()) {
-            Product product = item.getProduct();
+            Product product = productRepository.findByIdForUpdate(item.getProduct().getId())
+                    .orElse(item.getProduct());
             product.setStock(product.getStock() + item.getQuantity());
             productRepository.save(product);
         }

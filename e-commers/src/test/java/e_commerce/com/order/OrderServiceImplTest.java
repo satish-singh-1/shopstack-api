@@ -120,6 +120,7 @@ class OrderServiceImplTest {
 
         given(userRepository.findByEmail("john@example.com")).willReturn(Optional.of(user));
         given(cartRepository.findByUser(user)).willReturn(Optional.of(cart));
+        given(productRepository.findByIdForUpdate(10L)).willReturn(Optional.of(product));
         given(couponService.applyCoupon("SAVE20", new BigDecimal("200.00")))
                 .willReturn(new BigDecimal("20.00"));
         given(orderRepository.save(any(Order.class))).willAnswer(invocation -> {
@@ -138,6 +139,34 @@ class OrderServiceImplTest {
         then(notificationService).should().sendNotification(
                 eq(user), anyString(), eq(NotificationType.ORDER_PLACED)
         );
+    }
+
+    @Test
+    @DisplayName("createOrder() - should return existing order when Idempotency-Key was already processed")
+    void createOrder_DuplicateIdempotencyKey_ReturnsExistingOrder() {
+        OrderRequest request = OrderRequest.builder()
+                .shippingAddress("123 Main St")
+                .build();
+
+        Order existing = Order.builder()
+                .id(77L)
+                .orderNumber("ORD-EXISTING")
+                .user(user)
+                .totalAmount(new BigDecimal("200.00"))
+                .orderStatus(OrderStatus.PENDING)
+                .paymentStatus(PaymentStatus.PENDING)
+                .orderItems(new ArrayList<>())
+                .build();
+
+        given(userRepository.findByEmail("john@example.com")).willReturn(Optional.of(user));
+        given(orderRepository.findByUserAndIdempotencyKey(user, "1:idem-123"))
+                .willReturn(Optional.of(existing));
+
+        OrderResponse response = orderService.createOrder(request, "idem-123");
+
+        assertThat(response.getId()).isEqualTo(77L);
+        assertThat(response.getOrderNumber()).isEqualTo("ORD-EXISTING");
+        then(orderRepository).should(never()).save(any());
     }
 
     @Test
