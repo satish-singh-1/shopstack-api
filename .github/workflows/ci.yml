@@ -27,11 +27,8 @@ jobs:
           cache: 'maven'
           cache-dependency-path: e-commers/pom.xml
 
-      - name: Grant execute permission for Maven Wrapper
-        run: chmod +x mvnw
-
       - name: Build and run tests (H2 in-memory)
-        run: ./mvnw -B clean test
+        run: mvn -B clean test
 
       - name: Publish test reports
         if: always()
