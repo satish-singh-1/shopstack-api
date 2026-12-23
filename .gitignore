@@ -13,6 +13,6 @@ target/
 Thumbs.db
 *.log
 
-# IDE personal files
-.idea/workspace.xml
+# IDE files
+.idea/
 .vscode/

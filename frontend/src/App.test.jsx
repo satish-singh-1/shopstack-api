@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import CartPage from './pages/CartPage';
 import NotFoundPage from './pages/NotFoundPage';
@@ -28,6 +29,7 @@ vi.mock('react-router-dom', async () => {
 const authState = {
   user: null,
   login: vi.fn(),
+  register: vi.fn(),
   isAuthenticated: false,
   isAdmin: false,
   loading: false,
@@ -46,7 +48,7 @@ vi.mock('./api/services', () => ({
   },
 }));
 
-describe('Frontend smoke tests', () => {
+describe('Frontend core flow tests', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     authState.isAuthenticated = false;
@@ -54,7 +56,7 @@ describe('Frontend smoke tests', () => {
     authState.loading = false;
   });
 
-  it('renders LoginPage with email, password, and forgot password link', () => {
+  it('renders LoginPage with email, password, forgot password link, and social login', async () => {
     render(
       <MemoryRouter>
         <ToastProvider>
@@ -66,8 +68,27 @@ describe('Frontend smoke tests', () => {
     expect(screen.getByText('Sign in to ShopStack')).toBeInTheDocument();
     expect(screen.getByText('Forgot password?')).toBeInTheDocument();
     expect(screen.getByText('Create an account')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /google/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /google/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /github/i })).toBeInTheDocument();
+  });
+
+  it('blocks RegisterPage submission when passwords do not match or fail strength rules', () => {
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <RegisterPage />
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Aarav Sharma' } });
+    fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: 'aarav@shop.com' } });
+    fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'Strong123' } });
+    fireEvent.change(screen.getByLabelText(/confirm password/i), { target: { value: 'Mismatch1' } });
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
+
+    expect(screen.getAllByText('Passwords do not match').length).toBeGreaterThanOrEqual(1);
+    expect(authState.register).not.toHaveBeenCalled();
   });
 
   it('renders ForgotPasswordPage step 1', () => {
@@ -81,6 +102,29 @@ describe('Frontend smoke tests', () => {
 
     expect(screen.getByText('Reset your password')).toBeInTheDocument();
     expect(screen.getByText('Send Reset Code')).toBeInTheDocument();
+  });
+
+  it('redirects unauthenticated user from ProtectedRoute to /login', () => {
+    authState.isAuthenticated = false;
+
+    render(
+      <MemoryRouter initialEntries={['/orders']}>
+        <Routes>
+          <Route
+            path="/orders"
+            element={
+              <ProtectedRoute>
+                <div>Private Orders</div>
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/login" element={<div>Login Destination</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Login Destination')).toBeInTheDocument();
+    expect(screen.queryByText('Private Orders')).not.toBeInTheDocument();
   });
 
   it('renders 403 Forbidden screen when non-admin accesses admin route', () => {
